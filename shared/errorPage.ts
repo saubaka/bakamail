@@ -24,10 +24,10 @@ export const SUPPORTED_ERROR_STATUSES = Object.keys(ERROR_COPY).map(Number);
 const escapeHtml = (value: string): string =>
   value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
-export const ERROR_LOGO_SVG = '<svg class="ep-logo" viewBox="0 0 128 128" aria-hidden="true" focusable="false"><rect width="128" height="128" rx="36" fill="#eaf4fc"/>'
-  + '<rect x="18" y="38" width="92" height="56" rx="28" fill="#ffffff" stroke="#8cc2ee" stroke-width="10"/>'
-  + '<path d="M40 55 64 71 88 55" fill="none" stroke="#8cc2ee" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>'
-  + '<circle cx="101" cy="39" r="13" fill="#f0a0ba" stroke="#eaf4fc" stroke-width="6"/></svg>';
+export const ERROR_LOGO_SVG = '<svg class="ep-logo" viewBox="0 0 128 128" aria-hidden="true" focusable="false">'
+  + '<path d="M14 54H30M8 70H30" fill="none" stroke="#a8d2f3" stroke-width="10" stroke-linecap="round"/>'
+  + '<g transform="rotate(-10 79 64)" fill="none" stroke="#8cc2ee" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">'
+  + '<rect x="42" y="38" width="74" height="52" rx="12"/><path d="M50 48 79 68 108 48"/></g></svg>';
 
 const ERROR_FAVICON = `data:image/svg+xml,${encodeURIComponent(ERROR_LOGO_SVG.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" '))}`;
 

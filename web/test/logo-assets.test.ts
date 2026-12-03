@@ -9,8 +9,10 @@ const text = (path: string) => read(path).toString("utf8");
 test("logo 是纯矢量 SVG：有 viewBox、没有位图或外部引用、没有脚本", () => {
   const svg = text("public/logo.svg");
   assert.match(svg, /<svg [^>]*viewBox="0 0 128 128"/);
-  assert.match(svg, /<rect x="18" y="38" width="92" height="56" rx="28"/, "胶囊信封");
-  assert.match(svg, /<circle cx="101" cy="39" r="13" fill="#f0a0ba"/, "粉色未读点");
+  assert.match(svg, /<path d="M16 50H30M8 64H30M18 78H30" fill="none" stroke="#a8d2f3"/, "三道速度线");
+  assert.match(svg, /<rect x="42" y="38" width="74" height="52" rx="12" stroke-width="8"\/>/, "倾斜的信封");
+  assert.doesNotMatch(svg, /f0a0ba|eaf4fc|<circle|<rect width="128"/, "没有粉色、没有底板外框");
+  for (const color of svg.match(/#[0-9a-f]{6}/gi) ?? []) assert.ok(["#8cc2ee", "#a8d2f3"].includes(color.toLowerCase()), color);
   assert.doesNotMatch(svg, /<image|<script|<foreignObject|href=|url\(|data:/i);
   assert.match(svg, /<title>Baka Mail<\/title>/);
 });

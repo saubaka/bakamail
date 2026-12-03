@@ -23,7 +23,7 @@
     },
     "CHANGELOG.md": {
       "source": "CHANGELOG.md",
-      "sha256": "7d84a750d9254ce441430246a9900e08680eb369e6662dd85db87f3e235c6647",
+      "sha256": "7b76374d0b55ddf7216d440027237473fb434523aca378074c4aea813557f56b",
       "executable": false
     },
     "deploy/bakamail.env.example": {
@@ -43,22 +43,22 @@
     },
     "deploy/error-pages/403.html": {
       "source": "deploy/error-pages/403.html",
-      "sha256": "47b33775b6f2aeaa9e28cef011e5e63639d5d27c59715b8c4d9e848cf6f73d60",
+      "sha256": "1487ad911bc1dfb762a747b23afef9325898658f34160417921d89159c5eba89",
       "executable": false
     },
     "deploy/error-pages/404.html": {
       "source": "deploy/error-pages/404.html",
-      "sha256": "c5ed50a44ad78bba83c002ff34e6256870bc042e6b4b0f33974d3056d8692d84",
+      "sha256": "8a5134600fea444558ba43add8d4e973fa6dce4b36bbefc8a2a9fdb71e1c2386",
       "executable": false
     },
     "deploy/error-pages/500.html": {
       "source": "deploy/error-pages/500.html",
-      "sha256": "ea00413e216c878cfc9466d91da7c58602f2b2b200a0b10f1131c853eb9c15be",
+      "sha256": "d58beea6d925444c7b510d1d14d6857a2b7a63d8dc1db0955eca56fa59d02770",
       "executable": false
     },
     "deploy/error-pages/503.html": {
       "source": "deploy/error-pages/503.html",
-      "sha256": "06281e5e5b33b3d294cba5beb89b42aae6c70df9c4f0eac91e8cd2ada1e2dd3e",
+      "sha256": "ed7c4e591e142efc8fab5e17ed0b16635194e1a198b362448ab7b4e1c35b1352",
       "executable": false
     },
     "deploy/error-pages/openresty.conf.example": {
@@ -68,7 +68,7 @@
     },
     "deploy/error-pages/unreachable.html": {
       "source": "deploy/error-pages/unreachable.html",
-      "sha256": "90d6103da699b497aa7bdc7a4275cd8190928022318c23f1912a6224f64a4569",
+      "sha256": "927740f3baae09a2c78d401d5e484305d7437600f3d0c314c63815cbcc212938",
       "executable": false
     },
     "deploy/export-mail-logs.py": {
@@ -88,12 +88,12 @@
     },
     "package-lock.json": {
       "source": "package-lock.json",
-      "sha256": "f607b267d7b147bdce7dd48054f531e3a29f4dc52121a3414786e15be351da75",
+      "sha256": "5884af6d4092d48671dc773ab85850c825bf0cb25e2fc88ea488b56e55348726",
       "executable": false
     },
     "package.json": {
       "source": "package.json",
-      "sha256": "6404f0b44ad35a53c692b67d060408ca7d27e40ec5396c4791edc44529763aeb",
+      "sha256": "e33517e0e8184ef7edccd8e61868e8a0cc1192bb9edd9042c30c18c4968d5675",
       "executable": false
     },
     "README.en.md": {
@@ -183,7 +183,7 @@
     },
     "server/package.json": {
       "source": "server/package.json",
-      "sha256": "e68974ca11ee57631f145e249020855a3427966106538c7826ef7aabcaf00a97",
+      "sha256": "dd0c567668fcf0082086a350838bbf34340321afbd7dbfba691b671b5b596092",
       "executable": false
     },
     "server/src/admin/accountCleanup.ts": {
@@ -618,7 +618,7 @@
     },
     "shared/errorPage.ts": {
       "source": "shared/errorPage.ts",
-      "sha256": "ff0c93b51cc72e230b14c9f65e551826b4624dcd50cc9155bacd56051d056eda",
+      "sha256": "3123336c6b1594a89c5cf3bc01d3af0216d8b18df56d6f64bf3bc93f7bc10b4b",
       "executable": false
     },
     "shared/invitePolicy.ts": {
@@ -653,27 +653,27 @@
     },
     "web/package.json": {
       "source": "web/package.json",
-      "sha256": "1f42702c590a069a0cd1e243e3c66798a19549d51e40b227c61d2d2c4b226507",
+      "sha256": "1e67342539897885fe2bd8036d17088cba3437c06fbd5eadf0ef409d62ffc18c",
       "executable": false
     },
     "web/public/apple-touch-icon.png": {
       "source": "web/public/apple-touch-icon.png",
-      "sha256": "359775762fbb9a88b1f2f1f80b555c21958e532b7cf9470b09d4f2a8e155565d",
+      "sha256": "711e07209a195d4ba7280868391c4ca5b77ac00307f263f43eef5b743f5faf21",
       "executable": false
     },
     "web/public/favicon.ico": {
       "source": "web/public/favicon.ico",
-      "sha256": "ed35278a51b3b614f28e608d18514880fce11639bdd6bb4e7ebc71e4eb22f1bb",
+      "sha256": "16aeae6a2dfdd583ebbab16b6df5d883ebb208b08bbacb88216387ff1609e240",
       "executable": false
     },
     "web/public/logo.svg": {
       "source": "web/public/logo.svg",
-      "sha256": "8303dd7132fbad2295fc40d82d831c27098fb67a0fdd34c2bcdb75af6a0c4b58",
+      "sha256": "5d6b39b29d850768202f259a18e71534437e02d75b3fdafd4b0ea1fa5547c135",
       "executable": false
     },
     "web/public/og-image.png": {
       "source": "web/public/og-image.png",
-      "sha256": "fc92db64ddcb65a92181bf9f010baf079c821d9dc5ac48ee257583390615eb45",
+      "sha256": "3ca3e39ee22c69f9c87ed221e399c20ea0a05866dccb18763d713931ac9f12f4",
       "executable": false
     },
     "web/src/admin/entrance.ts": {
@@ -898,7 +898,7 @@
     },
     "web/src/components/AppLogo.vue": {
       "source": "web/src/components/AppLogo.vue",
-      "sha256": "424deba1f74f221a8801f0bb1cd88b3193d13ac6ecb443874297c27f7bd6374e",
+      "sha256": "ca305545111ce0cbedcab28602765df2a6fb638cae661ba03fe707df7c3d456a",
       "executable": false
     },
     "web/src/components/BakaDialog.vue": {
@@ -1253,7 +1253,7 @@
     },
     "web/src/styles/theme/primitives.css": {
       "source": "web/src/styles/theme/primitives.css",
-      "sha256": "4dbcec47f4079acdaa3b14b5706a26203689c1092db3b5835c3f707f5d4c60c5",
+      "sha256": "fe33453e0820f4fb1161cadd5782af694431d87ee3e72b318e8268d323759602",
       "executable": false
     },
     "web/src/styles/theme/tokens.css": {
@@ -1433,7 +1433,7 @@
     },
     "web/test/app-logo.test.ts": {
       "source": "web/test/app-logo.test.ts",
-      "sha256": "29b1278bf99e71d989bd2171d5acc13b35e0a3f11bcd0c6cf99524fd6eb7009f",
+      "sha256": "d9430487184da7fb791df204d7d7160d2594ca533ee335bc7c422209fa840af4",
       "executable": false
     },
     "web/test/attachment-reader.test.ts": {
@@ -1638,7 +1638,7 @@
     },
     "web/test/logo-assets.test.ts": {
       "source": "web/test/logo-assets.test.ts",
-      "sha256": "58f8a890eb18e5076bc0e20c0b2d4d5f7d7597dc7e7dcd1ba649cc70b14a67e8",
+      "sha256": "939f1ce81e52d67bd3f0506160d19f9014a7e9e9aeb525d8edfb2e2c21930bb9",
       "executable": false
     },
     "web/test/mail-menu-motion.test.ts": {

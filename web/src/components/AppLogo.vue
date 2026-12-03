@@ -1,9 +1,10 @@
 <template>
   <svg class="app-logo" :class="{ 'is-small': small }" viewBox="0 0 128 128" aria-hidden="true" focusable="false">
-    <rect class="app-logo__bg" width="128" height="128" rx="36" />
-    <rect class="app-logo__body" x="18" y="38" width="92" height="56" rx="28" />
-    <path class="app-logo__flap" d="M40 55 64 71 88 55" />
-    <circle class="app-logo__dot" cx="101" cy="39" r="13" />
+    <path class="app-logo__speed" :d="small ? 'M14 54H30M8 70H30' : 'M16 50H30M8 64H30M18 78H30'" />
+    <g transform="rotate(-10 79 64)">
+      <rect class="app-logo__body" x="42" y="38" width="74" height="52" rx="12" />
+      <path class="app-logo__flap" d="M50 48 79 68 108 48" />
+    </g>
   </svg>
 </template>
 
