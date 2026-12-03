@@ -76,7 +76,9 @@ import {
 } from "../mail/accounts.ts";
 import { dropSessionsForMailbox } from "../mail/registry.ts";
 import { revokeMailSessionsFor } from "../http/session.ts";
-import { isValidLocalAccount, normalizeMailboxAccount } from "../mail/session.ts";
+import { isManageableLocalAccount, isValidLocalAccount, normalizeMailboxAccount } from "../mail/session.ts";
+
+const unmanageableAccount = () => `这个地址不是本站邮件域名 @${config.mail.domain} 下的邮箱，后台不能直接管理`;
 import { passwordProblem } from "../security/passwords.ts";
 import { registrationLimits } from "../security/registration.ts";
 import { admitLogin, rejectLoginBusy } from "../security/loginGuard.ts";
@@ -316,6 +318,7 @@ adminRouter.get("/accounts", requirePermission("mail.account.read"), async (_req
   const stats = new Map(mailboxStats().map((item) => [item.mailbox, item]));
   const rows = [] as {
     mailbox: string;
+    manageable: boolean;
     hasCredential: boolean;
     hasMailbox: boolean;
     messages: number;
@@ -328,11 +331,13 @@ adminRouter.get("/accounts", requirePermission("mail.account.read"), async (_req
   const all = new Set([...credentials, ...accounts, ...localOwners]);
   for (const mailbox of [...all].sort()) {
     const stat = stats.get(mailbox);
+    const manageable = isManageableLocalAccount(mailbox, config.mail.domain);
     const hasCredential = credentials.includes(mailbox);
     const hasMailbox = accounts.includes(mailbox);
     const needsCleanup = !hasCredential && !hasMailbox && localOwners.has(mailbox);
     rows.push({
       mailbox,
+      manageable,
       hasCredential,
       hasMailbox,
       messages: stat?.messages ?? 0,
@@ -395,8 +400,12 @@ adminRouter.post(
   async (request, response) => {
     const body = await readJson<{ account?: string; password?: string; confirm?: boolean }>(request);
     const account = normalizeMailboxAccount(String(body.account ?? ""), config.mail.domain);
-    if (body.confirm !== true || !isValidLocalAccount(account, config.mail.domain)) {
-      fail(response, 400, "修复账号需要填写有效的邮箱地址，并确认操作");
+    if (body.confirm !== true) {
+      fail(response, 400, "修复账号需要先确认");
+      return;
+    }
+    if (!isManageableLocalAccount(account, config.mail.domain)) {
+      fail(response, 400, unmanageableAccount());
       return;
     }
     let credentials: string[], accounts: string[];
@@ -447,13 +456,24 @@ adminRouter.post(
       fail(response, 400, "重置密码需要先确认");
       return;
     }
-    if (!isValidLocalAccount(account, config.mail.domain)) {
-      fail(response, 400, "需要有效的本域邮箱地址");
+    if (!isManageableLocalAccount(account, config.mail.domain)) {
+      fail(response, 400, unmanageableAccount());
       return;
     }
     const weak = passwordProblem(String(body.password ?? ""));
     if (weak) {
       fail(response, 400, weak);
+      return;
+    }
+    let existing: string[];
+    try {
+      existing = await listCredentials();
+    } catch {
+      fail(response, 502, "无法读取邮局账号列表，请稍后重试；密码没有改动");
+      return;
+    }
+    if (!existing.includes(account)) {
+      fail(response, 404, "这个账号不存在或缺少登录凭据，请刷新账号列表后再试");
       return;
     }
     try {
@@ -485,8 +505,12 @@ adminRouter.post(
   async (request, response) => {
     const body = await readJson<{ account?: string; confirm?: boolean }>(request);
     const account = String(body.account ?? "").trim().toLowerCase();
-    if (body.confirm !== true || !isValidLocalAccount(account, config.mail.domain)) {
+    if (body.confirm !== true) {
       fail(response, 400, "删除账号需要先确认");
+      return;
+    }
+    if (!isManageableLocalAccount(account, config.mail.domain)) {
+      fail(response, 400, unmanageableAccount());
       return;
     }
     let revoked = 0;

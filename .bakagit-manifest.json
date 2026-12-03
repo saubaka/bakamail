@@ -23,7 +23,7 @@
     },
     "CHANGELOG.md": {
       "source": "CHANGELOG.md",
-      "sha256": "7b76374d0b55ddf7216d440027237473fb434523aca378074c4aea813557f56b",
+      "sha256": "d0a157dc52cf75391c4085a4bef88d8949b7b5da8b4d0ec274c52ac6372b802b",
       "executable": false
     },
     "deploy/bakamail.env.example": {
@@ -88,12 +88,12 @@
     },
     "package-lock.json": {
       "source": "package-lock.json",
-      "sha256": "5884af6d4092d48671dc773ab85850c825bf0cb25e2fc88ea488b56e55348726",
+      "sha256": "90c0bc3b6e44c99f7cc53de8caba0d460c11886c7eb7f8bab64e0c86ceccc7cd",
       "executable": false
     },
     "package.json": {
       "source": "package.json",
-      "sha256": "e33517e0e8184ef7edccd8e61868e8a0cc1192bb9edd9042c30c18c4968d5675",
+      "sha256": "f62d5af4df7602529d118cd4eceb29376b42c3558c9f721d19b7c9a79fddb28d",
       "executable": false
     },
     "README.en.md": {
@@ -183,7 +183,7 @@
     },
     "server/package.json": {
       "source": "server/package.json",
-      "sha256": "dd0c567668fcf0082086a350838bbf34340321afbd7dbfba691b671b5b596092",
+      "sha256": "968972d94b58edffe7e4a7b255ca59c4065ca1205a611e5d7ce9addbba2336d1",
       "executable": false
     },
     "server/src/admin/accountCleanup.ts": {
@@ -328,12 +328,12 @@
     },
     "server/src/mail/session.ts": {
       "source": "server/src/mail/session.ts",
-      "sha256": "f71646e0f27edc28681f9f276cedbecfd776573034dfa3ae493324f8b0f58bc5",
+      "sha256": "58d823b64c1dadb3a1d063af3063840cefe1bff383fe06a70c490314320dfbfb",
       "executable": false
     },
     "server/src/routes/admin.ts": {
       "source": "server/src/routes/admin.ts",
-      "sha256": "b70bc8241d6e8ab0f19c862eaaad0c4b2c2c1db40d7447d797fa5fc150cb1309",
+      "sha256": "b7564a22341fd7d65cc292aac03338a0a63982e5b0a922aa7466a4eb2c8e2886",
       "executable": false
     },
     "server/src/routes/appearance.ts": {
@@ -463,7 +463,7 @@
     },
     "server/test/api.test.ts": {
       "source": "server/test/api.test.ts",
-      "sha256": "4dbd960e4bc830524cd63d9714ea7279e48fc713d2330423029407611a82f25e",
+      "sha256": "c98ab580162d9977fb3705e994201b92927745703f119de76cb1b98bb8560820",
       "executable": false
     },
     "server/test/appearance-phase4.test.ts": {
@@ -653,7 +653,7 @@
     },
     "web/package.json": {
       "source": "web/package.json",
-      "sha256": "1e67342539897885fe2bd8036d17088cba3437c06fbd5eadf0ef409d62ffc18c",
+      "sha256": "1a56ab52a73f49e6834f81f7f251f34d9b05738e83869a3beba230d98f100a95",
       "executable": false
     },
     "web/public/apple-touch-icon.png": {
@@ -1273,7 +1273,7 @@
     },
     "web/src/views/admin/AccountsView.vue": {
       "source": "web/src/views/admin/AccountsView.vue",
-      "sha256": "9828a109547f2e53b5c65fe9fc514d31b4fb28431c48a1297accfe23e207fc95",
+      "sha256": "fa16f84b095c785d1288c3ce95c3aaab384f4ebed7652ff7a16b7f299b629955",
       "executable": false
     },
     "web/src/views/admin/AdminLoginView.vue": {

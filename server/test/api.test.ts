@@ -720,6 +720,50 @@ test("后台删除账号会同时清掉凭据与邮箱", async () => {
   assert.equal(fakeAccounts().includes("newbie@example.test"), false);
 });
 
+test("后台可以重置和删除名字只有两位的已有账号；外域账号给出域名原因而不是“需要确认”", async () => {
+  appendFileSync(join(stateDir, "credentials"), "id@example.test|existing-pass-2026\n");
+  appendFileSync(join(stateDir, "accounts"), "id@example.test\nfar@other.test\n");
+  try {
+    const list = await admin.get("/api/admin/accounts");
+    const rows = list.body.data.accounts as { mailbox: string; manageable: boolean }[];
+    assert.equal(rows.find((row) => row.mailbox === "id@example.test")?.manageable, true);
+    assert.equal(rows.find((row) => row.mailbox === "far@other.test")?.manageable, false);
+
+    const reset = await admin.post("/api/admin/accounts/password").set("x-csrf-token", adminCsrf)
+      .send({ account: "id@example.test", password: "rotated-short-2026", confirm: true });
+    assert.equal(reset.status, 200);
+    assert.match(readFileSync(join(stateDir, "credentials"), "utf8"), /id@example\.test\|rotated-short-2026/);
+
+    const unconfirmed = await admin.post("/api/admin/accounts/remove").set("x-csrf-token", adminCsrf)
+      .send({ account: "id@example.test" });
+    assert.equal(unconfirmed.status, 400);
+    assert.match(String(unconfirmed.body.error), /删除账号需要先确认/);
+
+    for (const path of ["/api/admin/accounts/password", "/api/admin/accounts/remove", "/api/admin/accounts/repair"]) {
+      const foreign = await admin.post(path).set("x-csrf-token", adminCsrf)
+        .send({ account: "far@other.test", password: "rotated-short-2026", confirm: true });
+      assert.equal(foreign.status, 400, path);
+      assert.match(String(foreign.body.error), /@example\.test/, path);
+      assert.doesNotMatch(String(foreign.body.error), /确认/, path);
+    }
+
+    const removed = await admin.post("/api/admin/accounts/remove").set("x-csrf-token", adminCsrf)
+      .send({ account: "id@example.test", confirm: true });
+    assert.equal(removed.status, 200);
+    assert.equal(fakeCredentials().includes("id@example.test"), false);
+    assert.equal(fakeAccounts().includes("id@example.test"), false);
+  } finally {
+    writeFileSync(join(stateDir, "accounts"), fakeAccounts().filter((row) => row !== "far@other.test" && row !== "id@example.test").map((row) => `${row}\n`).join(""));
+  }
+});
+
+test("新建账号仍要求 3-50 位，只有管理已有账号放宽到和登录一致", async () => {
+  const created = await admin.post("/api/admin/accounts").set("x-csrf-token", adminCsrf)
+    .send({ account: "ab", password: "created-short-2026" });
+  assert.equal(created.status, 400);
+  assert.match(String(created.body.error), /3-50 位/);
+});
+
 test("邮箱登录失败会被计数", async () => {
   const originalPing = MailboxSession.prototype.ping;
   MailboxSession.prototype.ping = async () => { throw Object.assign(new Error("private IMAP refusal"), { authenticationFailed: true, serverResponseCode: "AUTHENTICATIONFAILED" }); };
@@ -1367,7 +1411,7 @@ test("邮箱已删而 BFF 清理失败时不伪报成功，残留在后台可见
     const rows = (await admin.get("/api/admin/accounts")).body.data.accounts as
       { mailbox: string; needsCleanup: boolean; broken: boolean }[];
     assert.deepEqual(rows.find((row) => row.mailbox === account),
-      { mailbox: account, hasCredential: false, hasMailbox: false,
+      { mailbox: account, manageable: true, hasCredential: false, hasMailbox: false,
         messages: 0, unseen: 0, folders: 0, broken: true, needsCleanup: true });
   } finally {
     db.exec("drop trigger if exists qa_purge_retry_fault");
@@ -1387,12 +1431,17 @@ test("密码重置和删除拒绝非法或外域目标，不调用账号管理�
   const accounts = readFileSync(join(stateDir, "accounts"), "utf8");
   const row = createMailSession("qa-validation-other@example.test", "qa-validation", "fixture");
   try {
-    for (const account of ["qa@outside.test", "-bad@example.test", "bad\ncontrol@example.test", "--flag", "ab@example.test"]) {
+    for (const account of ["qa@outside.test", "-bad@example.test", "bad\ncontrol@example.test", "--flag"]) {
       for (const action of ["password", "remove"]) {
         const response = await admin.post(`/api/admin/accounts/${action}`).set("x-csrf-token", adminCsrf)
           .send({ account, password: "test-valid-pass-2026", confirm: true });
         assert.equal(response.status, 400);
       }
+    }
+    for (const action of ["password", "remove"]) {
+      const missing = await admin.post(`/api/admin/accounts/${action}`).set("x-csrf-token", adminCsrf)
+        .send({ account: "ab@example.test", password: "test-valid-pass-2026", confirm: true });
+      assert.equal(missing.status, 404, `${action}：格式合法但不存在的短名账号返回“不存在”`);
     }
     assert.equal(readFileSync(join(stateDir, "credentials"), "utf8"), credentials);
     assert.equal(readFileSync(join(stateDir, "accounts"), "utf8"), accounts);

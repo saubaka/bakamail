@@ -56,9 +56,12 @@
           <td>{{ row.unseen }}</td>
           <td>{{ row.folders }}</td>
           <td class="table__actions">
-            <button v-if="row.broken && !row.needsCleanup && canWrite" class="button button--soft" type="button" @click="repair(row)">修复</button>
-            <button v-if="canWrite && row.hasCredential && row.hasMailbox" class="button button--soft" type="button" @click="resetPassword(row.mailbox)">重置密码</button>
-            <button v-if="canWrite" class="button button--soft" type="button" @click="remove(row)">{{ row.needsCleanup ? "清理残留" : "删除" }}</button>
+            <template v-if="row.manageable !== false">
+              <button v-if="row.broken && !row.needsCleanup && canWrite" class="button button--soft" type="button" @click="repair(row)">修复</button>
+              <button v-if="canWrite && row.hasCredential && row.hasMailbox" class="button button--soft" type="button" @click="resetPassword(row.mailbox)">重置密码</button>
+              <button v-if="canWrite" class="button button--soft" type="button" @click="remove(row)">{{ row.needsCleanup ? "清理残留" : "删除" }}</button>
+            </template>
+            <span v-else-if="canWrite" class="table__note">不是本站域名的邮箱，需在邮局里管理</span>
           </td>
         </tr>
       </tbody>
@@ -86,6 +89,7 @@ type Row = {
   folders: number;
   broken: boolean;
   needsCleanup: boolean;
+  manageable?: boolean;
 };
 
 const accounts = ref<Row[]>([]);
@@ -237,5 +241,10 @@ onMounted(load);
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+.table__note {
+  color: var(--ink-3);
+  font-size: 12.5px;
+  line-height: 1.6;
 }
 </style>

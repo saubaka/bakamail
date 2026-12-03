@@ -677,6 +677,12 @@ export function normalizeMailboxAccount(input: string, domain: string): string {
   return `${trimmed}@${domain}`;
 }
 
+export function isManageableLocalAccount(account: string, domain: string): boolean {
+  if (!account.endsWith(`@${domain}`)) return false;
+  const local = account.slice(0, account.length - domain.length - 1);
+  return /^[a-z0-9][a-z0-9_.+-]{0,63}$/.test(local);
+}
+
 export function isValidLocalAccount(account: string, domain: string): boolean {
   if (!account.endsWith(`@${domain}`)) return false;
   const local = account.slice(0, account.length - domain.length - 1);
