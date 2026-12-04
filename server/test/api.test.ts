@@ -1412,7 +1412,7 @@ test("邮箱已删而 BFF 清理失败时不伪报成功，残留在后台可见
       { mailbox: string; needsCleanup: boolean; broken: boolean }[];
     assert.deepEqual(rows.find((row) => row.mailbox === account),
       { mailbox: account, manageable: true, hasCredential: false, hasMailbox: false,
-        messages: 0, unseen: 0, folders: 0, broken: true, needsCleanup: true });
+        messages: 0, unseen: 0, folders: 0, broken: true, needsCleanup: true, bakaid: null });
   } finally {
     db.exec("drop trigger if exists qa_purge_retry_fault");
   }

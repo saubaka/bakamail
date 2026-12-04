@@ -18,6 +18,9 @@ export const SECURITY_BUDGETS = {
   "human-verify": { sourceMinute: 15, sourceHour: 60, globalMinute: 200, globalHour: 1500 },
   register: { sourceMinute: 6, sourceHour: 100, globalMinute: 30, globalHour: 100 },
   "invite-guess": { sourceMinute: 5, sourceHour: 15, globalMinute: 30, globalHour: 100 },
+  bakaid: { sourceMinute: 20, sourceHour: 120, globalMinute: 300, globalHour: 3000 },
+  "bakaid-link": { sourceMinute: 6, sourceHour: 30, globalMinute: 60, globalHour: 300 },
+  "bakaid-admin": { sourceMinute: 10, sourceHour: 60, globalMinute: 60, globalHour: 300 },
 } satisfies Record<string, BudgetPolicy>;
 
 export class SecurityBudgetError extends Error {

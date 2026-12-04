@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Router, type Request, type Response } from "express";
 import { config } from "../config.ts";
 import { db, getSetting, getIntSetting } from "../db.ts";
 import {
@@ -30,6 +30,7 @@ import { checkInvite, consumeInvite, releaseInviteClaim, completeInviteClaim, re
 import { passwordProblem } from "../security/passwords.ts";
 import { registrationReasonProblem, reserveRegistrationAttempt } from "../security/registration.ts";
 import { isMailServiceFailure } from "../mail/authFailure.ts";
+import { afterPasswordLogin } from "../bakaid/mailbox.ts";
 
 export const authRouter = Router();
 
@@ -153,7 +154,9 @@ authRouter.post("/login", anonymousRequestBudget("login"), async (request, respo
       requestId: requestId(request), identityHash: identity,
     });
     appendCookie(response, sessionCookie(MAIL_COOKIE, created.token, config.session.mailDays * 24 * 60 * 60));
-    ok(response, { mailbox: account, csrfToken: created.csrfToken, expiresAt: created.expiresAt });
+    const bakaid = afterPasswordLogin(request, response, account, password);
+    ok(response, { mailbox: account, csrfToken: created.csrfToken, expiresAt: created.expiresAt,
+      bakaidLinked: bakaid.linked, bakaidTaken: bakaid.taken });
   } finally {
     if (!finalized) completeLoginAttempt(attemptId, attemptSuccess, attemptReason);
   }
@@ -460,6 +463,33 @@ export async function changePasswordAndRevoke(mailbox: string, password: string)
   await changeMailboxPassword(mailbox, password);
   await forceMailboxRelogin(mailbox);
   db.prepare("delete from drafts where owner = ?").run(mailbox);
+}
+
+/**
+ * 用已知的邮箱密码开启一个邮箱会话（Baka ID 登录用）：先试连邮局，成功后建立会话并写入 cookie。
+ * 和密码登录走同样的会话、审计与旧会话替换，只是不经过验证码与失败计数（身份已由 Baka ID 确认）。
+ */
+export async function openMailboxSession(request: Request, response: Response, account: string, password: string,
+  identity: string, summary: string):
+  Promise<"ok" | "bad-credentials" | "unavailable"> {
+  const probe = new MailboxSession(`pending-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, account, password);
+  try {
+    await probe.ping();
+  } catch (error) {
+    await probe.close().catch(() => undefined);
+    return isMailServiceFailure(error) ? "unavailable" : "bad-credentials";
+  }
+  const created = createMailSession(account, identity, String(request.headers["user-agent"] ?? ""));
+  const previous = findMailSession(readMailCookie(request));
+  if (previous) { revokeMailSession(previous.id); await dropSession(previous.id); }
+  const realSession = new MailboxSession(created.id, account, password);
+  putSession(realSession);
+  realSession.startIdle();
+  await probe.close().catch(() => undefined);
+  recordAudit({ actorType: "mailbox", actor: account, action: "mailbox.login", summary,
+    requestId: requestId(request), identityHash: identity });
+  appendCookie(response, sessionCookie(MAIL_COOKIE, created.token, config.session.mailDays * 24 * 60 * 60));
+  return "ok";
 }
 
 export function sessionCookieFor(token: string): string {

@@ -4,6 +4,7 @@ import express from "express";
 import { config, projectRoot } from "./config.ts";
 import { ensureBootstrapAdmin } from "./admin/accounts.ts";
 import { authRouter } from "./routes/auth.ts";
+import { bakaidRouter } from "./routes/bakaid.ts";
 import { mailRouter } from "./routes/mail.ts";
 import { adminRouter } from "./routes/admin.ts";
 import { uiConfigRouter } from "./routes/appearance.ts";
@@ -94,6 +95,8 @@ export function createApp(options: AppOptions = {}): express.Express {
     response.type("application/xml").send(xml);
   });
 
+  // Baka ID 的回调是从 Baka ID 跳回来的跨站页面请求，不能经过下面的同源检查；需要同源的接口在路由里单独检查
+  app.use("/api/bakaid", bakaidRouter);
   app.use(["/api/auth", "/api/admin/auth/login", "/api/admin/human-check"], requireSameOrigin);
   app.use("/api/auth", authRouter);
   app.use("/api", installationRouter);

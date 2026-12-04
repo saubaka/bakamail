@@ -3,20 +3,15 @@ import { accountFailure, type AccountOperation } from "../mail/accountFailure.ts
 import { appVersion, config } from "../config.ts";
 import { db, getIntSetting, getSetting, nowIso, setSetting } from "../db.ts";
 import {
-  appendCookie,
   clearCookie,
   fail,
   ok,
   readJson,
   requestId,
   sendJson,
-  sessionCookie,
-  parseCookies,
 } from "../http/kit.ts";
 import {
   ADMIN_COOKIE,
-  createAdminSession,
-  findAdminSession,
   listAdminSessions,
   revokeAdminSession,
   revokeAdminSessionsFor,
@@ -49,7 +44,6 @@ import {
   type AdminUser,
   hasPermission,
   listAdmins,
-  markAdminLogin,
   permissionList,
   setAdminActive,
   setAdminPassword,
@@ -75,6 +69,9 @@ import {
   runMaddy,
 } from "../mail/accounts.ts";
 import { dropSessionsForMailbox } from "../mail/registry.ts";
+import { listMailboxLinks, markMailboxPasswordStale } from "../bakaid/store.ts";
+import { bakaidAdminAuthRouter, bakaidAdminRouter } from "./bakaidAdmin.ts";
+import { beginAdminSession } from "../admin/sessionStart.ts";
 import { revokeMailSessionsFor } from "../http/session.ts";
 import { isManageableLocalAccount, isValidLocalAccount, normalizeMailboxAccount } from "../mail/session.ts";
 
@@ -109,19 +106,7 @@ adminRouter.get("/human-check", (request, response) => {
 
 function startAdminSession(request: Request, response: Response, admin: AdminUser, identity: string,
   method: "password" | "totp" | "recovery"): void {
-  const created = createAdminSession(admin.id, identity, String(request.headers["user-agent"] ?? ""));
-  const previous = findAdminSession(parseCookies(request)[ADMIN_COOKIE] ?? "");
-  if (previous) revokeAdminSession(previous.id);
-  markAdminLogin(admin.id);
-  recordAudit({
-    actorType: "admin",
-    actor: admin.username,
-    action: "admin.login",
-    summary: `角色 ${admin.role}${method === "password" ? "" : `；二步验证（${method === "recovery" ? "恢复码" : "动态码"}）`}`,
-    requestId: requestId(request),
-    identityHash: identity,
-  });
-  appendCookie(response, sessionCookie(ADMIN_COOKIE, created.token, config.session.adminIdleMinutes * 60));
+  const created = beginAdminSession(request, response, admin, identity, method);
   ok(response, {
     username: admin.username,
     role: admin.role,
@@ -240,7 +225,10 @@ adminRouter.get("/auth/me", requireAdmin, (request, response) => {
   });
 });
 
+adminRouter.use(bakaidAdminAuthRouter);
+
 adminRouter.use(requireAdmin, requireCsrf);
+adminRouter.use(bakaidAdminRouter);
 adminRouter.use(appearanceRouter);
 adminRouter.use(humanVerificationRouter);
 adminRouter.use(seoRouter);
@@ -326,8 +314,10 @@ adminRouter.get("/accounts", requirePermission("mail.account.read"), async (_req
     folders: number;
     broken: boolean;
     needsCleanup: boolean;
+    bakaid: { username: string; name: string; passwordState: "ok" | "stale"; linkedAt: string; lastLoginAt: string } | null;
   }[];
   const localOwners = new Set(localMailboxOwners());
+  const links = listMailboxLinks();
   const all = new Set([...credentials, ...accounts, ...localOwners]);
   for (const mailbox of [...all].sort()) {
     const stat = stats.get(mailbox);
@@ -345,6 +335,11 @@ adminRouter.get("/accounts", requirePermission("mail.account.read"), async (_req
       folders: stat?.folders.length ?? 0,
       broken: hasCredential !== hasMailbox || needsCleanup,
       needsCleanup,
+      bakaid: (() => {
+        const link = links.get(mailbox);
+        return link ? { username: link.username, name: link.name, passwordState: link.passwordState,
+          linkedAt: link.createdAt, lastLoginAt: link.lastLoginAt } : null;
+      })(),
     });
   }
   ok(response, { accounts: rows, statsAvailable: statsAvailable() });
@@ -486,13 +481,14 @@ adminRouter.post(
     }
     const revoked = revokeMailSessionsFor(account);
     await dropSessionsForMailbox(account);
+    const bakaidStale = markMailboxPasswordStale(account);
     recordAudit({
       actorType: "admin",
       actor: request.admin?.admin.username ?? "",
       action: "admin.account.password",
       targetType: "mailbox",
       targetId: account,
-      summary: `已重置密码并强制下线 ${revoked} 个会话`,
+      summary: `已重置密码并强制下线 ${revoked} 个会话${bakaidStale ? "；Baka ID 登录需先用新密码登录一次" : ""}`,
       requestId: requestId(request),
     });
     ok(response, { account, revokedSessions: revoked });

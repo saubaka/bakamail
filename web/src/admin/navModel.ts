@@ -1,5 +1,5 @@
 export type IconName =
-  | "overview" | "accounts" | "invites" | "ops" | "security" | "human" | "admins" | "system" | "seo"
+  | "overview" | "accounts" | "invites" | "ops" | "security" | "human" | "bakaid" | "admins" | "system" | "seo"
   | "logout" | "mail" | "search" | "panel" | "return"
   | "send" | "alert" | "clock" | "unread" | "chevron";
 
@@ -31,6 +31,7 @@ export const RAIL_ITEMS: RailItem[] = [
   { name: "admin-mail-ops", label: "运维中心", icon: "ops", permission: "mail.queue.read", section: "ops", shortcut: "m", keywords: "ywzx ops queue log 队列 日志 域名 自检 邮件运维" },
   { name: "admin-security", label: "安全中心", icon: "security", permission: "system.audit.read", section: "security", shortcut: "s", badge: "security", keywords: "aqzx security audit session 限速 会话 审计 封禁 二步验证 totp" },
   { name: "admin-human-check", label: "人机验证", icon: "human", permission: "system.security.write", section: "security", shortcut: "h", keywords: "rjyz yz turnstile cloudflare captcha 验证码 机器人" },
+  { name: "admin-bakaid", label: "Baka ID 登录", icon: "bakaid", permission: "system.bakaid.write", section: "security", shortcut: "b", keywords: "bakaid baka id dl denglu oauth oidc sso 单点登录 第三方登录 连接 应用 密钥 回调" },
   { name: "admin-admins", label: "管理员", icon: "admins", permission: "system.admin.write", section: "system", shortcut: "u", keywords: "gly admins administrator 角色 账号" },
   { name: "admin-system", label: "系统设置", icon: "system", permission: "system.admin.write", section: "system", shortcut: "y", keywords: "xtsz sz system settings 备份 路径 入口 通知 公告" },
   { name: "admin-seo", label: "SEO 管理", icon: "seo", permission: "system.seo.write", section: "system", shortcut: "e", keywords: "seo ss sousuo yqyh 搜索 搜索引擎 优化 收录 标题 描述 关键词 站点名 名称 品牌 分享 sitemap robots 百度 谷歌 google" },

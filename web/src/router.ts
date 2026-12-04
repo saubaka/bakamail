@@ -67,7 +67,8 @@ router.beforeEach(async (to, from) => {
       entryCheckedAt = Date.now();
       if (status.entry && status.entry.adminBase !== configuredAdminBase) {
         installAdminRoutes(status.entry.adminBase);
-        return { path: to.fullPath, replace: true };
+        // 装好后台路由后按原地址再走一次；查询参数与 # 要单独带上（{ path } 里写的查询会被丢掉）
+        return { path: to.path, query: to.query, hash: to.hash, replace: true };
       }
       if (to.name === "setup") return { name: "intro", replace: true };
       if ((to.meta.auth === "admin" || to.name === "admin-login") && !status.entry) return { name: "not-found", params: { pathMatch: to.path.slice(1).split("/") }, replace: true };

@@ -49,7 +49,9 @@
       </thead>
       <tbody>
         <tr v-for="row in filteredAccounts" :key="row.mailbox" :class="{ 'is-warning-row': row.broken }">
-          <td>{{ row.mailbox }}</td>
+          <td>
+            <span class="account-cell">{{ row.mailbox }}<span v-if="row.bakaid" class="badge" :class="row.bakaid.passwordState === 'stale' ? 'badge--gray' : 'badge--blue'" :title="bakaidTitle(row)">Baka ID</span></span>
+          </td>
           <td><span class="badge" :class="row.hasCredential ? 'badge--blue' : 'badge--danger'">{{ row.hasCredential ? "有" : "缺" }}</span></td>
           <td><span class="badge" :class="row.hasMailbox ? 'badge--blue' : 'badge--danger'">{{ row.hasMailbox ? "有" : "缺" }}</span></td>
           <td>{{ row.messages }}</td>
@@ -59,6 +61,7 @@
             <template v-if="row.manageable !== false">
               <button v-if="row.broken && !row.needsCleanup && canWrite" class="button button--soft" type="button" @click="repair(row)">修复</button>
               <button v-if="canWrite && row.hasCredential && row.hasMailbox" class="button button--soft" type="button" @click="resetPassword(row.mailbox)">重置密码</button>
+              <button v-if="canWrite && row.bakaid" class="button button--soft" type="button" @click="unlinkBakaId(row)">断开 Baka ID</button>
               <button v-if="canWrite" class="button button--soft" type="button" @click="remove(row)">{{ row.needsCleanup ? "清理残留" : "删除" }}</button>
             </template>
             <span v-else-if="canWrite" class="table__note">不是本站域名的邮箱，需在邮局里管理</span>
@@ -77,7 +80,8 @@ import { computed, onMounted, ref } from "vue";
 import { ApiError, api, toast } from "../../api";
 import PasswordField from "../../components/PasswordField.vue";
 import { passwordProblem } from "../../auth/passwordRules.ts";
-import { promptDialog } from "../../dialog";
+import { confirmDialog, promptDialog } from "../../dialog";
+import { unlinkAccountBakaId } from "../../api/bakaid";
 import { useAdminSessionStore } from "../../stores/adminSession";
 
 type Row = {
@@ -90,6 +94,7 @@ type Row = {
   broken: boolean;
   needsCleanup: boolean;
   manageable?: boolean;
+  bakaid?: { username: string; name: string; passwordState: "ok" | "stale"; linkedAt: string; lastLoginAt: string } | null;
 };
 
 const accounts = ref<Row[]>([]);
@@ -233,6 +238,30 @@ async function remove(row: Row): Promise<void> {
   }
 }
 
+function bakaidTitle(row: Row): string {
+  const link = row.bakaid;
+  if (!link) return "";
+  const who = link.username ? `已连接 Baka ID @${link.username}` : "已连接 Baka ID";
+  return link.passwordState === "stale" ? `${who}；密码重置后还没用新密码登录，暂时不能用 Baka ID 登录` : who;
+}
+
+async function unlinkBakaId(row: Row): Promise<void> {
+  const confirmed = await confirmDialog({
+    title: "断开 Baka ID",
+    message: `断开后，${row.mailbox} 不能再用 Baka ID 登录，服务器上为它保存的邮箱密码会立即删除。用户之后可以在邮箱设置里重新连接。`,
+    confirmLabel: "断开",
+    tone: "danger",
+  });
+  if (!confirmed) return;
+  try {
+    await unlinkAccountBakaId(row.mailbox);
+    toast("已断开 Baka ID");
+    await load();
+  } catch (error) {
+    toast(error instanceof ApiError ? error.message : "断开失败", "error");
+  }
+}
+
 onMounted(load);
 </script>
 
@@ -241,6 +270,13 @@ onMounted(load);
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+.account-cell {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  overflow-wrap: anywhere;
 }
 .table__note {
   color: var(--ink-3);

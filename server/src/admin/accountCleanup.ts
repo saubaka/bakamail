@@ -5,6 +5,7 @@ const OWNED_TABLES = [
   ["contact_entries", "owner"],
   ["user_settings", "owner"],
   ["mail_sessions", "mailbox"],
+  ["bakaid_links", "mailbox"],
 ] as const;
 
 export function localMailboxOwners(): string[] {
@@ -13,6 +14,7 @@ export function localMailboxOwners(): string[] {
     union select owner as mailbox from contact_entries
     union select owner as mailbox from user_settings
     union select mailbox from mail_sessions
+    union select mailbox from bakaid_links where kind = 'mailbox'
   `).all() as { mailbox: string }[]).map((row) => row.mailbox);
 }
 

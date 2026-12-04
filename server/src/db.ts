@@ -250,6 +250,55 @@ create table if not exists ui_appearance (
   payload text not null,
   updated_at text not null
 );
+create table if not exists bakaid_flows (
+  id integer primary key autoincrement,
+  state_hash text not null unique,
+  binding_hash text not null,
+  purpose text not null check(purpose in ('login', 'link', 'admin-login', 'admin-link')),
+  verifier_sealed text not null,
+  nonce text not null,
+  issuer text not null,
+  client_id text not null,
+  redirect_uri text not null,
+  mailbox text not null default '',
+  admin_id integer,
+  password_sealed text not null default '',
+  return_to text not null default '',
+  identity_hash text not null default '',
+  created_ms integer not null,
+  expires_ms integer not null,
+  consumed_at text
+);
+create index if not exists ix_bakaid_flows_expiry on bakaid_flows(expires_ms);
+create table if not exists bakaid_pending (
+  id integer primary key autoincrement,
+  token_hash text not null unique,
+  issuer text not null,
+  sub text not null,
+  username text not null default '',
+  display_name text not null default '',
+  created_ms integer not null,
+  expires_ms integer not null
+);
+create index if not exists ix_bakaid_pending_expiry on bakaid_pending(expires_ms);
+create table if not exists bakaid_links (
+  id integer primary key autoincrement,
+  kind text not null check(kind in ('mailbox', 'admin')),
+  mailbox text not null default '',
+  admin_id integer references admin_users(id) on delete cascade,
+  issuer text not null,
+  sub text not null,
+  username text not null default '',
+  display_name text not null default '',
+  password_sealed text not null default '',
+  password_state text not null default 'ok' check(password_state in ('ok', 'stale')),
+  created_at text not null,
+  last_login_at text,
+  check((kind = 'mailbox' and mailbox <> '' and admin_id is null) or (kind = 'admin' and mailbox = '' and admin_id is not null))
+);
+create unique index if not exists ux_bakaid_links_sub on bakaid_links(kind, issuer, sub);
+create unique index if not exists ux_bakaid_links_mailbox on bakaid_links(mailbox) where kind = 'mailbox';
+create unique index if not exists ux_bakaid_links_admin on bakaid_links(admin_id) where kind = 'admin';
 `);
 db.exec("commit");
 } catch (error) { db.exec("rollback"); throw error; }

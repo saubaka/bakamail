@@ -64,3 +64,15 @@
   .login-invitation a:hover span { transform: none; }
 }
 :root:is([data-motion="reduce"], [data-performance="low"]) .login-invitation a span { transition: none; transform: none !important; }
+
+/* Baka ID 登录：与密码登录并列的第二种方式，以及跳转回来后的说明 */
+.login-alt { display: grid; gap: 14px; margin-top: 18px; }
+.login-alt__or { display: flex; align-items: center; gap: 12px; color: var(--ink-3); font-size: 12px; }
+.login-alt__or::before, .login-alt__or::after { content: ""; flex: 1 1 auto; height: 1px; background: var(--line); }
+.login-bakaid-note { margin: 0 0 16px; padding: 10px 14px; border-radius: var(--r-m); background: var(--surface-2); color: var(--ink-2); font-size: 13px; line-height: 1.7; }
+.login-bakaid-note.is-good { background: var(--good-bg); color: var(--ink); }
+.login-bakaid-note.is-bad { background: var(--bad-bg); color: var(--bad-ink); }
+.login-bakaid-pending { display: grid; gap: 10px; margin: 0 0 16px; padding: 12px 14px; border-radius: var(--r-m); background: var(--blue-100); color: var(--ink); font-size: 13px; line-height: 1.7; }
+.login-bakaid-pending p { margin: 0; }
+.login-bakaid-pending strong { font-weight: 650; overflow-wrap: anywhere; }
+.login-bakaid-pending .button { justify-self: start; }

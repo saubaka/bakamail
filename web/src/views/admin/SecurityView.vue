@@ -1,6 +1,7 @@
 <template>
   <div class="admin-page-stack">
     <TotpSettings />
+    <BakaIdAdminCard />
     <section v-motion="{ kind: 'compact', delay: 40 }" class="managed-page-card">
       <div class="panel-heading">
         <div>
@@ -159,6 +160,7 @@ import { ApiError, api, toast } from "../../api";
 import { confirmDialog } from "../../dialog";
 import { useAdminSessionStore } from "../../stores/adminSession";
 import TotpSettings from "../../components/admin/TotpSettings.vue";
+import BakaIdAdminCard from "../../components/admin/BakaIdAdminCard.vue";
 
 type LoginRow = {
   id: number;

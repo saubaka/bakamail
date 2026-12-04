@@ -25,6 +25,7 @@ It is not a mail server. Delivery, IMAP, SMTP, domain signing and storage are st
 
 - Invitation-only sign-up, password reset, and admin-initiated mailbox password reset
 - Login, sign-up and password reset all have an image captcha, rate limits and per-source cool-downs; Cloudflare Turnstile is optional
+- Optional sign-in with Baka ID (OAuth 2.0 + OpenID Connect) for mailboxes and the admin console; an existing mailbox is connected only after its password is confirmed
 - Admins and mailbox accounts are independent: creating an admin does not create a mailbox
 - Admin login always uses the built-in captcha; optional TOTP two-step verification with recovery codes
 - Write operations are protected by CSRF and same-origin checks, and admin actions are audited
@@ -200,6 +201,16 @@ The built-in image captcha is used by default and depends on no external service
 3. Mailbox login, sign-up and password-reset requests can be enabled separately.
 
 Admin login is not affected by this setting, so a wrong key cannot lock you out of the console. The secret key is stored encrypted and is never returned by the page or the API. Cloudflare's published test keys let anyone pass and are only suitable for trying the flow.
+
+### Sign in with Baka ID
+
+Users can sign in to their mailbox with [Baka ID](https://id.baka.ing), and admins can use it for the admin console. It uses the OAuth 2.0 authorization code flow with PKCE and OpenID Connect; the callback checks `state`, a browser binding, `nonce`, `iss` and the `id_token` signature.
+
+1. Register a "website" app in the Baka ID developer center. Set the redirect URI to `https://your-domain/api/bakaid/callback`; only the username and display name are needed. Optionally set the initiate login URI to `https://your-domain/api/bakaid/start` so that "Connect" on the app's Baka ID page signs users straight in.
+2. In the admin console, open "Security → Baka ID sign-in", enter the app ID and secret, click "Check connection", and turn it on once the check passes. Admin sign-in has its own switch.
+3. Users connect from the mailbox Settings by entering their mailbox password once, or by choosing "Sign in with Baka ID" on the login page and then signing in once with their mailbox password. Admins connect their own Baka ID in the Security center; admins with two-step verification still enter their code.
+
+BakaMail signs in to the mail server with the mailbox's own password, so connecting stores that password encrypted on the server (with a key derived from `SECRET_KEY`) to sign in on the user's behalf. It is deleted as soon as the user disconnects or the mailbox is removed. After an admin resets a mailbox password, the user signs in once with the new password before Baka ID sign-in works again. BakaMail keeps only the account identifier Baka ID provides, never a Baka ID password, and revokes the access token right after use. The redirect URI is built from the canonical URL in "SEO" or `PUBLIC_ORIGIN`, so set one of them first.
 
 ### Mail logs
 

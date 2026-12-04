@@ -45,6 +45,8 @@
         </SmoothBlock>
       </section>
 
+      <BakaIdMailboxCard />
+
       <section v-motion="{ kind: 'compact', delay: 90 }" class="admin-panel mail-tool-panel account-session-card">
         <div>
           <span class="eyebrow">CURRENT SESSION</span>
@@ -76,6 +78,7 @@ import { applyMotionPreferences, currentMotionPreferences, type MotionPreference
 import { useSessionStore } from "../stores/session";
 import { usePreferenceStore } from "../stores/preferences";
 import SmoothBlock from "../components/SmoothBlock.vue";
+import BakaIdMailboxCard from "../components/BakaIdMailboxCard.vue";
 
 const router = useRouter();
 const session = useSessionStore();

@@ -26,15 +26,15 @@ test("导航模型与路由一致：每个菜单项都对应真实后台路由�
   assert.deepEqual(Object.keys(PAGE_TITLES), RAIL_ITEMS.map((item) => item.name));
 });
 
-test("菜单扁平：9 个页面一次点击可达，没有说明文字字段；没有权限的页面与空分区被隐藏", () => {
-  assert.equal(RAIL_ITEMS.length, 9);
+test("菜单扁平：10 个页面一次点击可达，没有说明文字字段；没有权限的页面与空分区被隐藏", () => {
+  assert.equal(RAIL_ITEMS.length, 10);
   assert.ok(RAIL_ITEMS.every((item) => !("hint" in item)));
   const everything = railSections(allow);
   assert.deepEqual(everything.map((section) => section.key), RAIL_SECTIONS.map((section) => section.key));
-  assert.equal(everything.flatMap((section) => section.items).length, 9);
+  assert.equal(everything.flatMap((section) => section.items).length, 10);
   const auditor = railSections((permission) => ["mail.account.read", "mail.invite.read", "mail.queue.read", "system.audit.read"].includes(permission));
   const names = auditor.flatMap((section) => section.items.map((item) => item.name));
-  assert.ok(!names.includes("admin-admins") && !names.includes("admin-system") && !names.includes("admin-human-check") && !names.includes("admin-seo"));
+  assert.ok(!names.includes("admin-admins") && !names.includes("admin-system") && !names.includes("admin-human-check") && !names.includes("admin-seo") && !names.includes("admin-bakaid"));
   assert.ok(!auditor.some((section) => section.key === "system"), "a section with no visible page disappears");
   assert.deepEqual(visibleItems(() => false), []);
 });
