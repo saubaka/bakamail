@@ -13,7 +13,7 @@
           {{ saving ? "保存中…" : "保存设置" }}
         </button>
       </div>
-      <p v-if="!settingsLoaded && settingsLoading" class="admin-page-state" role="status">正在读取站点设置…</p>
+      <AdminSkeleton v-if="!settingsLoaded && !settingsError" variant="fields" :count="2" grid-class="form-grid" label="正在读取站点设置…" />
       <p v-capsule-notice="{ action: { label: '重试读取', run: async () => { await loadSettings(); } } }" v-if="settingsError" class="mail-notice" role="alert">
         站点设置读取失败：{{ settingsError }}{{ settingsLoaded ? "；编辑区保留上次读取的数据。" : "；未加载真实设置前禁止保存。" }}
         <button class="button button--soft" type="button" :disabled="settingsLoading || saving" @click="loadSettings">重试读取</button>
@@ -42,20 +42,20 @@
           <h2>邮局连接方式</h2>
           <p>浏览器只访问本站接口，邮件服务的命令和连接参数不会暴露在页面里。</p>
         </div>
-        <span class="badge" :class="runnerLoaded ? (runner.ready ? 'badge--blue' : 'badge--danger') : 'badge--gray'">
-          {{ !runnerLoaded ? "未读取" : runner.ready ? "已启用" : "未启用" }}
+        <span class="badge" :class="[runnerLoaded ? (runner.ready ? 'badge--blue' : 'badge--danger') : 'badge--gray', { 'is-pending': !runnerLoaded && !runnerError }]">
+          {{ !runnerLoaded ? (runnerError ? "未读取" : "读取中") : runner.ready ? "已启用" : "未启用" }}
         </span>
       </div>
       <p class="mail-notice">“已启用”只表示服务端配置了调用邮局的方式，不代表邮件服务运行正常。</p>
-      <p v-if="!runnerLoaded && runnerLoading" class="admin-page-state" role="status">正在读取运行方式…</p>
+      <AdminSkeleton v-if="!runnerLoaded && !runnerError" variant="rows" :count="5" label="正在读取运行方式…" />
       <p v-capsule-notice="{ action: { label: '重试读取', run: async () => { await loadRunner(); } } }" v-if="runnerError" class="mail-notice" role="alert">
         运行方式读取失败：{{ runnerError }}{{ runnerLoaded ? "；下方保留上次结果。" : "" }}
         <button class="button button--soft" type="button" :disabled="runnerLoading" @click="loadRunner">重试读取</button>
       </p>
       <dl v-if="runnerLoaded" class="admin-status-list">
         <div><dt>Runner</dt><dd>{{ runner.runner || "—" }}</dd></div>
-        <div><dt>邮件域名</dt><dd>{{ domain || "未读取" }}</dd></div>
-        <div><dt>邮局主机</dt><dd>{{ mailHost || "未读取" }}</dd></div>
+        <div><dt>邮件域名</dt><dd><template v-if="settingsLoaded">{{ domain || "—" }}</template><i v-else-if="!settingsError" class="admin-skeleton-inline" aria-hidden="true"></i><template v-else>未读取</template></dd></div>
+        <div><dt>邮局主机</dt><dd><template v-if="settingsLoaded">{{ mailHost || "—" }}</template><i v-else-if="!settingsError" class="admin-skeleton-inline" aria-hidden="true"></i><template v-else>未读取</template></dd></div>
         <div><dt>服务版本</dt><dd>{{ runner.serviceVersion || "—" }}</dd></div>
         <div><dt>Node.js</dt><dd>{{ runner.nodeVersion || "—" }}</dd></div>
       </dl>
@@ -100,6 +100,7 @@ import { ApiError, api, apiDownload, toast } from "../../api";
 import { useAdminSessionStore } from "../../stores/adminSession";
 import NotificationAppearance from '../../components/admin/NotificationAppearance.vue';
 import AdminEntrySettings from '../../components/admin/AdminEntrySettings.vue';
+import AdminSkeleton from '../../components/admin/AdminSkeleton.vue';
 
 type SiteSettings = {
   announcement: string;

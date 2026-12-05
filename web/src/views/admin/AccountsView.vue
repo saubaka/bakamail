@@ -3,10 +3,10 @@
     <div class="panel-heading">
       <div>
         <span class="eyebrow">MAILBOXES</span>
-        <h2>邮箱账号</h2>
+        <h2>全部账号</h2>
         <p>凭据与邮箱必须成对存在；半成品账号可修复，已无邮局账号但仍有本地数据时可清理残留。</p>
       </div>
-      <button class="button button--soft" type="button" :disabled="loading" @click="load">刷新</button>
+      <button class="button button--soft" type="button" :disabled="loading" @click="load">{{ loading && loaded ? "刷新中…" : "刷新" }}</button>
     </div>
     <form v-if="canWrite" class="form-grid" @submit.prevent="create">
       <div class="compose-grid__row">
@@ -70,8 +70,8 @@
       </tbody>
     </table>
     </div>
-    <p v-if="loading" class="mail-empty">正在读取邮箱账号…</p>
-    <p v-else-if="!loadError && filteredAccounts.length === 0" class="mail-empty">没有符合条件的账号</p>
+    <AdminSkeleton v-if="!loaded && !loadError" variant="rows" :count="4" label="正在读取邮箱账号…" />
+    <p v-else-if="loaded && !loadError && filteredAccounts.length === 0" class="mail-empty">没有符合条件的账号</p>
   </section>
 </template>
 
@@ -79,6 +79,7 @@
 import { computed, onMounted, ref } from "vue";
 import { ApiError, api, toast } from "../../api";
 import PasswordField from "../../components/PasswordField.vue";
+import AdminSkeleton from "../../components/admin/AdminSkeleton.vue";
 import { passwordProblem } from "../../auth/passwordRules.ts";
 import { confirmDialog, promptDialog } from "../../dialog";
 import { unlinkAccountBakaId } from "../../api/bakaid";
@@ -105,6 +106,7 @@ const newPassword = ref("");
 const hint = ref("");
 const loadError = ref("");
 const loading = ref(false);
+const loaded = ref(false);
 const creating = ref(false);
 const query = ref("");
 const statusFilter = ref("all");
@@ -124,6 +126,7 @@ async function load(): Promise<void> {
   try {
     const data = await api<{ accounts: Row[] }>("/api/admin/accounts");
     accounts.value = [...data.accounts].sort((a, b) => Number(b.broken) - Number(a.broken));
+    loaded.value = true;
   } catch (error) {
     loadError.value = error instanceof ApiError ? error.message : "账号读取失败";
   } finally {

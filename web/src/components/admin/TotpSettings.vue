@@ -6,11 +6,11 @@
         <h2 id="totp-title">我的二步验证</h2>
         <p>启用后，登录后台除了密码，还要输入验证器应用里的 6 位数字。即使密码泄露，别人也进不了后台。</p>
       </div>
-      <span class="badge" :class="state?.enabled ? 'badge--blue' : 'badge--gray'">{{ !state ? "未读取" : state.enabled ? "已启用" : "未启用" }}</span>
+      <span class="badge" :class="[state?.enabled ? 'badge--blue' : 'badge--gray', { 'is-pending': !state && !error }]">{{ !state ? (error ? "未读取" : "读取中") : state.enabled ? "已启用" : "未启用" }}</span>
     </div>
-    <p v-if="loading && !state" class="admin-page-state" role="status">正在读取二步验证状态…</p>
+    <AdminSkeleton v-if="!state && !error" variant="lines" :count="2" label="正在读取二步验证状态…" />
     <p v-if="error" v-capsule-notice class="form-error" role="alert">{{ error }}</p>
-    <button v-if="!state && !loading" class="button button--soft" type="button" @click="load">重新读取</button>
+    <button v-if="!state && error && !loading" class="button button--soft" type="button" @click="load">重新读取</button>
 
     <div v-if="recoveryCodes.length" class="totp-recovery" role="region" aria-label="恢复码">
       <strong>请现在保存这 {{ recoveryCodes.length }} 个恢复码</strong>
@@ -69,6 +69,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { ApiError, api, toast } from "../../api";
 import PasswordField from "../PasswordField.vue";
+import AdminSkeleton from "./AdminSkeleton.vue";
 import { confirmDialog } from "../../dialog";
 import { useAdminSessionStore } from "../../stores/adminSession";
 

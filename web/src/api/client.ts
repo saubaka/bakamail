@@ -41,6 +41,17 @@ function trackRequest(): () => void {
     for (const listener of activityListeners) listener(inflight);
   };
 }
+// 页面读取（非 quiet 的 GET）开始与结束，供后台“首批数据到齐再入场”的闸门使用；结束在响应体解析完之后才发出
+export type PageRequestEvent = { id: number; phase: "start" | "end" };
+let nextPageRequest = 0;
+const pageRequestListeners = new Set<(event: PageRequestEvent) => void>();
+export function onPageRequest(listener: (event: PageRequestEvent) => void): () => void {
+  pageRequestListeners.add(listener);
+  return () => { pageRequestListeners.delete(listener); };
+}
+function emitPageRequest(event: PageRequestEvent): void {
+  for (const listener of [...pageRequestListeners]) listener(event);
+}
 export type UploadProgress = { phase: "uploading" | "awaiting-response"; loaded: number; total: number | null };
 type UploadOptions = { signal?: AbortSignal; onProgress?: (progress: UploadProgress) => void };
 export type QueryValue = string | number | boolean | null | undefined;
@@ -142,13 +153,20 @@ async function readEnvelope<T>(response: Response, requestId: string): Promise<A
 }
 
 export async function api<T>(path: string, options: ApiOptions = {}): Promise<T> {
-  const { response, requestId } = await request(path, options);
-  const payload = await readEnvelope<T>(response, requestId);
-  if (!response.ok || !payload.ok) {
-    throw new ApiError(payload.error || `请求失败（HTTP ${response.status}）`, response.status, payload.data,
-      responseDetails(response, requestId, !payload.ok ? payload.code : undefined));
+  const watched = !options.quiet && (options.method ?? "GET").toUpperCase() === "GET" && pageRequestListeners.size > 0;
+  const id = watched ? ++nextPageRequest : 0;
+  if (watched) emitPageRequest({ id, phase: "start" });
+  try {
+    const { response, requestId } = await request(path, options);
+    const payload = await readEnvelope<T>(response, requestId);
+    if (!response.ok || !payload.ok) {
+      throw new ApiError(payload.error || `请求失败（HTTP ${response.status}）`, response.status, payload.data,
+        responseDetails(response, requestId, !payload.ok ? payload.code : undefined));
+    }
+    return payload.data;
+  } finally {
+    if (watched) emitPageRequest({ id, phase: "end" });
   }
-  return payload.data;
 }
 
 function canObserveUpload(): boolean {

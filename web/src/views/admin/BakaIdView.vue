@@ -4,12 +4,12 @@
       <div class="panel-heading">
         <div>
           <span class="eyebrow">登录方式</span>
-          <h2>Baka ID 登录</h2>
+          <h2>接入设置</h2>
           <p>让用户用 Baka ID 登录邮箱，管理员也可以用它登录后台。本站只保存 Baka ID 给出的账号标识，不保存 Baka ID 的密码或令牌。</p>
         </div>
-        <span class="badge" :class="badge.tone">{{ badge.label }}</span>
+        <span class="badge" :class="[badge.tone, { 'is-pending': !state && !error }]">{{ badge.label }}</span>
       </div>
-      <p v-if="loading && !state" class="admin-page-state" role="status">正在读取…</p>
+      <AdminSkeleton v-if="!state && !error" variant="block" height="var(--bi-skeleton-h)" label="正在读取 Baka ID 设置…" />
       <p v-if="error" v-capsule-notice class="form-error" role="alert">{{ error }} <button class="button button--soft" type="button" :disabled="loading" @click="load">重试</button></p>
 
       <template v-if="state">
@@ -82,7 +82,7 @@
       </template>
     </section>
 
-    <section v-if="state" v-motion="{ kind: 'compact', delay: 60 }" class="admin-panel is-wide" aria-labelledby="bi-usage-title">
+    <section v-if="state || !error" v-motion="{ kind: 'compact', delay: 60 }" class="admin-panel is-wide" aria-labelledby="bi-usage-title">
       <div class="panel-heading">
         <div>
           <span class="eyebrow">使用情况</span>
@@ -90,13 +90,13 @@
         </div>
       </div>
       <dl class="detail-grid">
-        <div><dt>邮箱</dt><dd>{{ state.links.mailboxes }} 个</dd></div>
-        <div><dt>管理员</dt><dd>{{ state.links.admins }} 个</dd></div>
+        <div><dt>邮箱</dt><dd><template v-if="state">{{ state.links.mailboxes }} 个</template><i v-else class="admin-skeleton-inline" aria-hidden="true"></i></dd></div>
+        <div><dt>管理员</dt><dd><template v-if="state">{{ state.links.admins }} 个</template><i v-else class="admin-skeleton-inline" aria-hidden="true"></i></dd></div>
       </dl>
       <p class="bi-inline bi-foot">每个邮箱的连接情况在「邮箱账号」里，可以替用户断开。连接邮箱时，用户的邮箱密码会加密保存在本站，断开时删除；管理员重置邮箱密码后，用户要先用新密码登录一次。</p>
-      <p v-if="state.links.otherIssuer" class="bi-warn" role="status">另有 {{ state.links.otherIssuer }} 个连接来自之前设置的 Baka ID 地址，在改回那个地址之前不能使用。</p>
+      <p v-if="state?.links.otherIssuer" class="bi-warn" role="status">另有 {{ state.links.otherIssuer }} 个连接来自之前设置的 Baka ID 地址，在改回那个地址之前不能使用。</p>
       <div class="bi-actions">
-        <button class="button button--danger" type="button" :disabled="working || (!state.clientId && !state.hasSecret)" @click="clearAll">{{ busy === "clear" ? "正在清除…" : "清除设置" }}</button>
+        <button class="button button--danger" type="button" :disabled="working || !state || (!state.clientId && !state.hasSecret)" @click="clearAll">{{ busy === "clear" ? "正在清除…" : "清除设置" }}</button>
       </div>
     </section>
   </div>
@@ -107,6 +107,7 @@ import { computed, onMounted, ref } from "vue";
 import { ApiError, toast } from "../../api";
 import { checkBakaIdSettings, clearBakaIdSettings, loadBakaIdSettings, saveBakaIdSettings, type BakaIdSettings } from "../../api/bakaid";
 import PasswordField from "../../components/PasswordField.vue";
+import AdminSkeleton from "../../components/admin/AdminSkeleton.vue";
 import { confirmDialog } from "../../dialog";
 
 const state = ref<BakaIdSettings | null>(null);
@@ -124,7 +125,7 @@ const formatTime = (value: string) => value ? new Date(value).toLocaleString("zh
 
 const badge = computed(() => {
   const s = state.value;
-  if (!s) return { label: "未读取", tone: "badge--gray" };
+  if (!s) return { label: error.value ? "未读取" : "读取中", tone: "badge--gray" };
   if (s.active) return { label: s.adminLogin ? "已开启（含后台）" : "已开启", tone: "badge--mint" };
   if (s.enabled) return { label: "已暂停", tone: "badge--gray" };
   if (s.verified) return { label: "连接正常，未开启", tone: "badge--blue" };
@@ -191,6 +192,9 @@ onMounted(load);
 </script>
 
 <style scoped>
+/* 占位高度与读取后三个分区的实际高度一致（桌面约 910px，窄屏约 1380px） */
+.bi { --bi-skeleton-h: 910px; }
+@media (max-width: 700px) { .bi { --bi-skeleton-h: 1380px; } }
 .bi h3 { margin: 0; font-size: 14px; font-weight: 650; }
 .bi-section { margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--line); }
 .bi-section > h3 { margin-bottom: 12px; }

@@ -205,6 +205,8 @@ export function initializeMotionPreferences(): void {
 
 export const motionDirective: Directive<HTMLElement, MotionOptions | MotionKind | undefined> = {
   mounted(element, binding) {
+    // 后台右侧页面由 admin/entrance.ts 统一按位置安排入场，这里不再各自播放，避免两套时间打架
+    if (element.closest("[data-entrance-owner]")) return;
     const options = optionsOf(binding);
     mountedElements.add(element);
     element.classList.add("motion-enter-target");
@@ -256,6 +258,7 @@ export const motionDirective: Directive<HTMLElement, MotionOptions | MotionKind 
     if (reducedMotion()) settleInstantly(element);
   },
   unmounted(element) {
+    if (!mountedElements.has(element)) return;
     mountedElements.delete(element);
     const record = records.get(element);
     if (!record) return;

@@ -1,5 +1,5 @@
 <template>
-  <figure class="trend" :class="{ 'is-drawing': drawing, 'is-empty': empty }" :aria-label="label">
+  <figure ref="figure" class="trend" :class="{ 'is-armed': armed && !drawing, 'is-drawing': drawing, 'is-empty': empty }" :aria-label="label">
     <ul class="trend__legend">
       <li v-for="item in series" :key="item.key">
         <button class="trend__chip" :class="{ 'is-off': hidden.has(item.key) }" type="button" :aria-pressed="hidden.has(item.key) ? 'false' : 'true'" :style="{ '--c': item.color }" @click="toggle(item.key)">
@@ -8,7 +8,7 @@
       </li>
     </ul>
 
-    <div ref="stage" class="trend__stage" tabindex="0" role="group" :aria-label="`${label}，可用左右方向键查看每个时间段`" @keydown="onKeydown" @blur="active = null">
+    <div ref="stage" class="trend__stage" data-enter-late="skip" tabindex="0" role="group" :aria-label="`${label}，可用左右方向键查看每个时间段`" @keydown="onKeydown" @blur="active = null">
       <svg v-if="width > 0" class="trend__svg" :width="width" :height="height" :viewBox="`0 0 ${width} ${height}`" aria-hidden="true" focusable="false">
         <g class="trend__grid">
           <g v-for="tick in ticks" :key="tick.value">
@@ -40,16 +40,23 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { easeOutCubic, monotonePath, niceMax, resample, tickLabel, tooltipLabel, xTickIndexes, yTicks, type Bucket, type TrendRange } from "../../admin/trend.ts";
+import { whenEntranceReleased } from "../../admin/entrance.ts";
 
 export type TrendSeries = { key: string; label: string; color: string; values: number[] };
 
 const props = defineProps<{ series: TrendSeries[]; buckets: Bucket[]; range: TrendRange; label: string }>();
 
 const stage = ref<HTMLElement | null>(null);
+const figure = ref<HTMLElement | null>(null);
 const width = ref(0);
 const hidden = reactive(new Set<string>());
 const active = ref<number | null>(null);
-const drawing = ref(true);
+// 线条先收着（armed），等页面显示、图表真的滚进视野再画，避免在屏幕外画完
+const armed = ref(true);
+const drawing = ref(false);
+const DRAW_MS = 2300;
+let drawObserver: IntersectionObserver | null = null;
+let stopWaiting: () => void = () => {};
 const shown = reactive<Record<string, number[]>>({});
 const shownTop = ref(4);
 let resizeObserver: ResizeObserver | null = null;
@@ -156,9 +163,18 @@ onMounted(async () => {
   if (stage.value) resizeObserver?.observe(stage.value);
   await nextTick();
   animateTo();
-  drawTimer = window.setTimeout(() => { drawing.value = false; }, reduced() ? 0 : 1300);
+  if (reduced() || !figure.value || typeof IntersectionObserver === "undefined") { armed.value = false; return; }
+  stopWaiting = whenEntranceReleased(figure.value, () => {
+    drawObserver = new IntersectionObserver(([entry]) => {
+      if (!entry?.isIntersecting) return;
+      drawObserver?.disconnect(); drawObserver = null;
+      drawing.value = true;
+      drawTimer = window.setTimeout(() => { drawing.value = false; armed.value = false; }, DRAW_MS);
+    }, { threshold: 0.35 });
+    if (figure.value) drawObserver.observe(figure.value);
+  });
 });
-onBeforeUnmount(() => { resizeObserver?.disconnect(); window.cancelAnimationFrame(frame); window.clearTimeout(drawTimer); });
+onBeforeUnmount(() => { resizeObserver?.disconnect(); drawObserver?.disconnect(); stopWaiting(); window.cancelAnimationFrame(frame); window.clearTimeout(drawTimer); });
 </script>
 
 <style scoped>
@@ -179,6 +195,8 @@ onBeforeUnmount(() => { resizeObserver?.disconnect(); window.cancelAnimationFram
 .trend__line.is-off { opacity: 0; }
 .trend__area { fill: var(--c); stroke: none; opacity: .12; transition: opacity var(--t-std) var(--ease); }
 .trend__area.is-off { opacity: 0; }
+.is-armed .trend__line { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.is-armed .trend__area { opacity: 0; }
 .is-drawing .trend__line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: trend-draw 1.8s var(--ease) .2s forwards; }
 .is-drawing .trend__line:nth-last-of-type(2) { animation-delay: .32s; }
 .is-drawing .trend__line:nth-last-of-type(3) { animation-delay: .44s; }
@@ -200,7 +218,8 @@ onBeforeUnmount(() => { resizeObserver?.disconnect(); window.cancelAnimationFram
 @keyframes trend-tip { from { opacity: 0; transform: translateX(-50%) translateY(6px) scale(.96); } }
 @media (prefers-reduced-motion: reduce) {
   .is-drawing .trend__line, .is-drawing .trend__area, .trend__tip { animation: none; }
-  .is-drawing .trend__line { stroke-dasharray: none; stroke-dashoffset: 0; }
+  .is-drawing .trend__line, .is-armed .trend__line { stroke-dasharray: none; stroke-dashoffset: 0; }
+  .is-armed .trend__area { opacity: .12; }
   .trend__line, .trend__area, .trend__chip, .trend__chip i, .trend__empty { transition: none; }
 }
 </style>

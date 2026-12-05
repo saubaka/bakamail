@@ -20,7 +20,7 @@ export type PartNode = {
   hidden?: boolean;
 };
 
-function classText(node: PartNode): string {
+export function classText(node: PartNode): string {
   const value = node.className as unknown;
   if (typeof value === "string") return value;
   if (value && typeof (value as { baseVal?: unknown }).baseVal === "string") return (value as { baseVal: string }).baseVal;
@@ -33,6 +33,10 @@ function hasOwnText(node: PartNode): boolean {
     if (child.nodeType === 3 && (child.textContent ?? "").trim() !== "") return true;
   }
   return false;
+}
+
+export function isPartUnit(node: PartNode): boolean {
+  return isUnit(node);
 }
 
 function isUnit(node: PartNode): boolean {

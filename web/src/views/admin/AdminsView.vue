@@ -2,9 +2,9 @@
   <div class="admin-page-stack">
     <section v-motion="{ kind: 'feature' }" class="managed-page-card" :aria-busy="loading">
       <header class="admin-users-heading">
-        <h2>管理员</h2>
+        <h2>后台账号</h2>
         <button class="button button--soft" type="button" :disabled="loading || busy" @click="load">
-          {{ loading ? "读取中…" : "刷新列表" }}
+          {{ loading && loaded ? "读取中…" : "刷新列表" }}
         </button>
       </header>
       <p class="mail-notice">
@@ -35,8 +35,8 @@
         </div>
       </form>
       <p v-if="hint" v-capsule-notice class="field-error" role="alert">{{ hint }}</p>
-      <p v-if="loading && !admins.length" class="admin-page-state" role="status">正在读取管理员列表…</p>
-      <p v-else-if="!loading && !loadError && !admins.length" class="admin-page-state">尚无管理员账号。</p>
+      <AdminSkeleton v-if="!loaded && !loadError" variant="rows" :count="3" label="正在读取管理员列表…" />
+      <p v-else-if="loaded && !loading && !loadError && !admins.length" class="admin-page-state">尚无管理员账号。</p>
       <div v-if="admins.length" class="admin-users-table-scroll" role="region" aria-label="管理员列表" tabindex="0">
         <table class="table">
           <thead><tr><th>账号</th><th>角色</th><th>状态</th><th>二步验证</th><th>最近登录</th><th><span class="sr-only">操作</span></th></tr></thead>
@@ -80,6 +80,7 @@ import {
 } from "../../api/admin.ts";
 import type { AdminRole, AdminRow } from "../../api/admin.ts";
 import PasswordField from "../../components/PasswordField.vue";
+import AdminSkeleton from "../../components/admin/AdminSkeleton.vue";
 import { passwordProblem, roleProblem } from "../../auth/passwordRules.ts";
 import { confirmDialog, promptDialog } from "../../dialog";
 import { useAdminSessionStore } from "../../stores/adminSession";
@@ -89,6 +90,7 @@ const admins = ref<AdminRow[]>([]);
 const hint = ref("");
 const loadError = ref("");
 const loading = ref(false);
+const loaded = ref(false);
 const creating = ref(false);
 const actionBusy = ref("");
 const busy = computed(() => creating.value || Boolean(actionBusy.value));
@@ -108,6 +110,7 @@ async function load(): Promise<void> {
   try {
     const data = await listAdminUsers();
     admins.value = data.admins;
+    loaded.value = true;
   } catch (error) {
     loadError.value = error instanceof ApiError ? error.message : "管理员列表读取失败";
   } finally {

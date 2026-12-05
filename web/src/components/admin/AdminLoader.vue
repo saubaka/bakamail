@@ -16,20 +16,22 @@
 
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from "vue";
-import { FADE_MS, createLoader } from "../../admin/loader.ts";
+import { FADE_MS, createLoader, type LoaderOptions } from "../../admin/loader.ts";
 
-const props = defineProps<{ active: boolean }>();
+// holdContent：显示期间是否把右侧内容藏起来（邮箱工作区沿用）；后台页面传 false，由页面自己的入场闸门决定何时显示
+const props = withDefaults(defineProps<{ active: boolean; options?: LoaderOptions; holdContent?: boolean }>(), { options: () => ({}), holdContent: true });
 const visible = ref(false);
-const controller = createLoader((next) => { visible.value = next; });
+const controller = createLoader((next) => { visible.value = next; }, undefined, props.options);
 watch(() => props.active, (busy) => controller.setBusy(busy), { immediate: true });
 let restoreTimer = 0;
 const root = typeof document === "undefined" ? null : document.documentElement;
 watch(visible, (shown) => {
+  if (!props.holdContent) return;
   window.clearTimeout(restoreTimer);
   if (shown) root?.setAttribute("data-route-loading", "");
   else restoreTimer = window.setTimeout(() => root?.removeAttribute("data-route-loading"), FADE_MS);
 });
-onBeforeUnmount(() => { window.clearTimeout(restoreTimer); root?.removeAttribute("data-route-loading"); controller.dispose(); });
+onBeforeUnmount(() => { window.clearTimeout(restoreTimer); if (props.holdContent) root?.removeAttribute("data-route-loading"); controller.dispose(); });
 </script>
 
 <style scoped>

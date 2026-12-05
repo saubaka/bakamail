@@ -2,11 +2,33 @@
   <section v-motion="{ kind: 'feature' }" class="admin-panel is-wide appearance-panel" :aria-busy="state.loading || state.saving">
     <div class="panel-heading">
       <div><span class="eyebrow">主题与动效</span><h2>胶囊通知设置</h2><p>显示时间决定停留多久，动画时间决定如何出现。五类反馈分别设置。</p></div>
-      <span class="badge badge--gray">{{ !state.saved ? '尚未读取' : dirty ? '有未保存编辑' : `已保存 · 版本 ${state.saved.revision}` }}</span>
+      <span class="badge badge--gray" :class="{ 'is-pending': !state.saved && !state.error }">{{ !state.saved ? (state.error ? '尚未读取' : '读取中') : dirty ? '有未保存编辑' : `已保存 · 版本 ${state.saved.revision}` }}</span>
     </div>
-    <p v-if="state.loading" class="admin-page-state" role="status">正在读取通知设置…</p>
+    <div v-if="!state.saved && !state.error" class="appearance-form appearance-skeleton" role="status" aria-live="polite">
+      <span class="sr-only">正在读取通知设置…</span>
+      <div v-for="group in 2" :key="group" class="admin-skeleton" aria-hidden="true">
+        <i class="admin-skeleton__bar admin-skeleton__bar--label"></i>
+        <i class="admin-skeleton__bar"></i><i class="admin-skeleton__bar" style="width: 64%"></i>
+        <div class="appearance-types">
+          <section v-for="type in types" :key="type" class="appearance-type">
+            <i class="admin-skeleton__bar admin-skeleton__bar--label"></i>
+            <div class="appearance-fields">
+              <span v-for="n in (group === 1 ? 2 : 4)" :key="n" class="admin-skeleton__field"><i class="admin-skeleton__bar admin-skeleton__bar--label"></i><i class="admin-skeleton__box"></i></span>
+            </div>
+          </section>
+        </div>
+        <span class="admin-skeleton__pills"><i v-for="n in 3" :key="n" class="admin-skeleton__pill"></i></span>
+        <i class="admin-skeleton__bar"></i>
+      </div>
+      <div class="admin-skeleton" aria-hidden="true">
+        <i class="admin-skeleton__bar admin-skeleton__bar--label"></i>
+        <i class="admin-skeleton__bar"></i>
+        <span class="admin-skeleton__pills"><i v-for="n in 9" :key="n" class="admin-skeleton__pill"></i></span>
+        <i class="admin-skeleton__bar"></i><i class="admin-skeleton__bar" style="width: 72%"></i>
+      </div>
+    </div>
     <p v-if="state.error" class="appearance-state" role="status">{{ state.error }}</p>
-    <button v-if="state.blocked && !state.incoming" class="button button--soft" type="button" :disabled="state.loading || state.saving" @click="reload">重新读取已保存配置</button>
+    <button v-if="state.blocked && !state.incoming && !state.loading && Boolean(state.error)" class="button button--soft" type="button" :disabled="state.saving" @click="reload">重新读取已保存配置</button>
     <section v-if="state.incoming" class="appearance-review" aria-labelledby="appearance-review-heading">
       <h3 id="appearance-review-heading">重新读取后的配置审阅</h3>
       <p class="appearance-help">服务器版本 {{ state.incoming.revision }}。保留草稿只更换版本基线，不会自动保存；请审阅全部显示和动画值后再提交。</p>

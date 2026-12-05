@@ -8,7 +8,7 @@
       aria-label="关闭后台导航"
       @click="closeMenu()"
     ></button>
-    <AdminLoader :active="busy" />
+    <AdminLoader :active="busy" :options="ADMIN_LOADER_OPTIONS" :hold-content="false" />
     <AdminRail
       ref="railElement"
       :sections="sections"
@@ -42,7 +42,7 @@
         </button>
         <div class="admin-topbar__title">
           <span class="eyebrow">BAKAMAIL ADMIN</span>
-          <h1>{{ currentTitle }}</h1>
+          <h1 :key="currentTitle" class="admin-topbar__heading">{{ currentTitle }}</h1>
         </div>
         <div class="admin-topbar__actions">
           <router-link class="button button--soft" to="/mail">返回邮箱</router-link>
@@ -62,8 +62,8 @@
           </div>
         </section>
         <router-view v-else v-slot="{ Component, route: childRoute }">
-          <transition name="admin-panel" mode="out-in" :duration="{ enter: 0, leave: 140 }" @before-leave="makePanelInert" @after-enter="focusPanel">
-            <div :key="String(childRoute.name)" v-admin-entrance class="admin-route-panel"><component :is="Component" /></div>
+          <transition name="admin-panel" :duration="{ enter: 0, leave: 140 }" @before-leave="releasePanel" @after-enter="focusPanel">
+            <div :key="String(childRoute.name)" v-admin-entrance data-entrance-owner class="admin-route-panel"><component :is="Component" /></div>
           </transition>
         </router-view>
       </main>
@@ -89,7 +89,8 @@ import { resolveShortcut } from "../../admin/shortcuts";
 import { decideSwipe } from "../../admin/railSwipe";
 import { useRailBadges } from "../../admin/useRailBadges";
 import { navigationState } from "../../admin/navigationState";
-import { adminEntranceDirective as vAdminEntrance } from "../../admin/entrance.ts";
+import { adminEntranceDirective as vAdminEntrance, freezeEntrance } from "../../admin/entrance.ts";
+import { ADMIN_LOADER_OPTIONS } from "../../admin/loader.ts";
 
 const router = useRouter();
 const route = useRoute();
@@ -236,8 +237,15 @@ function onTouchEnd(event: TouchEvent): void {
   else if (decision === "close") void closeMenu(false);
 }
 
-function makePanelInert(element: Element): void {
-  (element as HTMLElement).inert = true;
+// 旧页面不再等它淡出完才挂载新页面：钉在原来的屏幕位置上淡出，新页面同时挂载并开始读取数据；
+// 之前滚动过的话回到顶部，新页面从头开始看
+function releasePanel(element: Element): void {
+  const panel = element as HTMLElement;
+  panel.inert = true;
+  freezeEntrance(panel);
+  const box = panel.getBoundingClientRect();
+  Object.assign(panel.style, { position: "fixed", top: `${box.top}px`, left: `${box.left}px`, width: `${box.width}px`, margin: "0" });
+  if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: "instant" });
 }
 function focusPanel(element: Element): void {
   if (element.isConnected) document.getElementById('main-content')?.focus({ preventScroll: true });

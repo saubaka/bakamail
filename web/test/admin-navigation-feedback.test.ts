@@ -116,20 +116,22 @@ test("入场闸门：加载动画显示期间和淡出期间，新容器的入�
   loader.dispose();
 });
 
-test("右侧加载动画与容器线条绝不同时出现：显示期间旧内容淡出，入场被闸门推迟，恢复会话时没有容器卡片", () => {
+test("后台右侧：加载圆环不再压住内容，新页面由入场闸门等首批数据后显示；邮箱工作区沿用原来的闸门", () => {
   const motion = readFileSync(new URL("../src/motion.ts", import.meta.url), "utf8");
   const entrance = readFileSync(new URL("../src/admin/entrance.ts", import.meta.url), "utf8");
   const loaderView = readFileSync(new URL("../src/components/admin/AdminLoader.vue", import.meta.url), "utf8");
   const shell = source("views/admin/AdminShell.vue");
-  assert.match(motion, /const gate = loaderGate\.delay\(now\);/);
-  assert.match(motion, /return own \+ gate \+ stagger\.next\(now\)/);
-  assert.match(entrance, /const gate = loaderGate\.delay\(now\);/);
-  assert.match(entrance, /const cardDelay = slot\(\) \+ gate;/);
-  assert.match(entrance, /playStat\(element, delay \+ gate\)/);
+  assert.match(motion, /const gate = loaderGate\.delay\(now\);/, "邮箱工作区的入场仍等加载圆环");
+  assert.match(motion, /if \(element\.closest\("\[data-entrance-owner\]"\)\) return;/, "后台页面内的 v-motion 交给统一入场");
+  assert.doesNotMatch(entrance, /loaderGate/);
+  assert.match(entrance, /createPageGate\(\(\) => release\(\)\)/);
+  assert.match(entrance, /created\(element\) \{ controllers\.set\(element, attachEntrance\(element\)\); \}/, "在子组件发出读取前就开始收集");
+  assert.match(loaderView, /if \(!props\.holdContent\) return;/);
   assert.match(loaderView, /setAttribute\("data-route-loading", ""\)/);
-  assert.match(loaderView, /removeAttribute\("data-route-loading"\), FADE_MS\)/);
-  assert.match(source("styles/admin.css"), /html\[data-route-loading\] \.admin-route-panel \{ opacity: 0;/);
+  assert.doesNotMatch(source("styles/admin.css"), /html\[data-route-loading\] \.admin-route-panel/);
+  assert.match(source("styles/admin.css"), /\.admin-route-panel\[data-entrance="wait"\] \{ visibility: hidden; \}/);
   assert.match(source("styles/workspace.css"), /html\[data-route-loading\] \.workspace-route-panel:not\(\.mail-panel-leave-active\) \{ opacity: 0;/);
+  assert.match(shell, /<AdminLoader :active="busy" :options="ADMIN_LOADER_OPTIONS" :hold-content="false" \/>/);
   assert.doesNotMatch(shell, /<section v-if="loading" class="managed-page-card admin-page-state"/);
   assert.match(shell, /<p v-if="loading" class="sr-only" role="status" aria-live="polite">正在恢复管理员会话…<\/p>/);
 });
@@ -145,7 +147,7 @@ test("页面切换的进行中状态：开始时记下目标，清除后恢复�
   assert.deepEqual({ ...navigationState }, { pending: "", pendingPath: "" });
 });
 
-test("路由守卫：先有一个同步守卫立即记下目标；成功的导航清除，被取代的不清；身份校验仍然每次都做", () => {
+test("路由守卫：先有一个同步守卫立即记下目标；进入后台时校验会话，后台内切换不等校验、在后台复核会话与入口", () => {
   const router = source("router.ts");
   const syncGuard = router.indexOf("router.beforeEach((to, from) => {");
   const asyncGuard = router.indexOf("router.beforeEach(async (to, from) => {");
@@ -153,22 +155,33 @@ test("路由守卫：先有一个同步守卫立即记下目标；成功的导�
   assert.match(router, /\(to\.meta\.auth === "admin" \|\| to\.meta\.auth === "mail"\) && to\.fullPath !== from\.fullPath\) beginAdminNavigation\(to\.name, to\.fullPath\)/);
   assert.match(router, /router\.afterEach\(\(_to, _from, failure\) => \{\s*if \(!failure \|\| !isNavigationFailure\(failure, NavigationFailureType\.cancelled\)\) clearAdminNavigation\(\);/);
   assert.match(router, /router\.onError\(\(error\) => \{\s*clearAdminNavigation\(\);/);
-  assert.match(router, /checkAdminEntry\(\(\) => session\.restore\(true\)/);
+  assert.match(router, /checkAdminEntry\(\(\) => session\.restore\(true\)/, "从外面进入后台仍然先校验");
+  assert.match(router, /if \(from\.meta\.auth === "admin" && session\.me\) \{\s*revalidateAdminSession\(\);\s*return true;/);
+  assert.match(router, /const ADMIN_RECHECK_MS = 30_000/);
+  assert.match(router, /void session\.revalidate\(\)\.catch/);
+  assert.match(router, /error\.status !== 401\) return;\s*session\.clear\(\);/, "复核发现会话失效才退回登录页，网络波动不打断");
   assert.match(router, /const ENTRY_RECHECK_MS = 60_000/);
-  assert.match(router, /to\.meta\.auth === "admin" && from\.meta\.auth === "admin" && installationReady\s*\n?\s*&& Date\.now\(\) - entryCheckedAt < ENTRY_RECHECK_MS/);
-  assert.match(router, /if \(!reuseEntryCheck && to\.name !== "unavailable"/);
+  assert.match(router, /const withinAdmin = to\.meta\.auth === "admin" && from\.meta\.auth === "admin" && installationReady;/);
+  assert.match(router, /if \(withinAdmin && Date\.now\(\) - entryCheckedAt >= ENTRY_RECHECK_MS\) recheckEntryInBackground\(\);/);
+  assert.match(router, /readInstallation\(path, AbortSignal\.timeout\(15_000\), true\)/, "后台复核用 quiet 请求，不拖住页面入场");
+  assert.match(router, /if \(!withinAdmin && to\.name !== "unavailable"/);
   assert.match(router, /entryCheckedAt = Date\.now\(\)/);
+  assert.match(source("stores/adminSession.ts"), /api<AdminMe>\("\/api\/admin\/auth\/me", \{ signal, quiet: true \}\)/);
 });
 
 test("外壳：菜单跟随目标页立即高亮，右侧加载动画只覆盖容器未加载好（校验等待、恢复会话），新页面各块依次入场而不是整体入场", () => {
   const shell = source("views/admin/AdminShell.vue");
   assert.match(shell, /:pending="navigationState\.pending"/);
-  assert.match(shell, /<AdminLoader :active="busy" \/>/);
+  assert.match(shell, /<AdminLoader :active="busy" :options="ADMIN_LOADER_OPTIONS" :hold-content="false" \/>/);
   assert.match(shell, /Boolean\(navigationState\.pending\) \|\| loading\.value/);
   assert.doesNotMatch(shell, /onApiActivity|requestsInFlight/);
   assert.match(shell, /:aria-busy="busy \? 'true' : 'false'"/);
-  assert.match(shell, /name="admin-panel" mode="out-in" :duration="\{ enter: 0, leave: 140 \}"/);
-  assert.match(shell, /<div :key="String\(childRoute\.name\)" v-admin-entrance class="admin-route-panel">/);
+  assert.match(shell, /<transition name="admin-panel" :duration="\{ enter: 0, leave: 140 \}" @before-leave="releasePanel"/, "旧页面淡出时新页面已经挂载、开始读取");
+  assert.doesNotMatch(shell, /mode="out-in"/);
+  assert.match(shell, /<div :key="String\(childRoute\.name\)" v-admin-entrance data-entrance-owner class="admin-route-panel">/);
+  assert.match(shell, /position: "fixed", top: `\$\{box\.top\}px`/, "旧页面钉在原来的屏幕位置淡出，不挤动新页面");
+  assert.match(shell, /if \(window\.scrollY > 0\) window\.scrollTo\(\{ top: 0, behavior: "instant" \}\);/, "新页面从顶部开始");
+  assert.match(shell, /<h1 :key="currentTitle" class="admin-topbar__heading">/);
   const rail = source("components/admin/AdminRail.vue");
   assert.match(rail, /const active = computed\(\(\) => props\.pending \|\| props\.current\)/);
   assert.match(rail, /'is-current': active === item\.name/);

@@ -3,12 +3,12 @@
     <section v-motion="{ kind: 'feature' }" class="admin-panel" aria-labelledby="seo-score-title">
       <div class="panel-heading">
         <div>
-          <span class="eyebrow">SEO 管理</span>
+          <span class="eyebrow">评分</span>
           <h2 id="seo-score-title">首页达标情况</h2>
         </div>
-        <span class="badge" :class="gradeTone">{{ state ? report.grade : "未读取" }}</span>
+        <span class="badge" :class="state ? gradeTone : ['badge--gray', { 'is-pending': !loadError }]">{{ state ? report.grade : loadError ? "未读取" : "读取中" }}</span>
       </div>
-      <p v-if="loading && !state" class="admin-page-state" role="status">正在读取 SEO 设置…</p>
+      <AdminSkeleton v-if="!state && !loadError" variant="lines" :count="6" label="正在读取 SEO 设置…" />
       <p v-if="loadError" v-capsule-notice class="form-error" role="alert">
         {{ loadError }}
         <button class="button button--soft" type="button" :disabled="loading" @click="load">重试读取</button>
@@ -45,6 +45,15 @@
       </template>
     </section>
 
+    <template v-if="!state && !loadError">
+      <section v-for="n in 2" :key="n" class="admin-panel" aria-hidden="true">
+        <div class="admin-skeleton">
+          <i class="admin-skeleton__bar admin-skeleton__bar--label" style="width: 18%"></i>
+          <i class="admin-skeleton__bar" style="width: 34%; height: 18px"></i>
+          <div class="seo-fields"><span v-for="m in 2" :key="m" class="admin-skeleton__field"><i class="admin-skeleton__bar admin-skeleton__bar--label"></i><i class="admin-skeleton__box"></i></span></div>
+        </div>
+      </section>
+    </template>
     <template v-if="state">
       <section v-motion="{ kind: 'compact', delay: 40 }" class="admin-panel" aria-labelledby="seo-name-title">
         <div class="panel-heading">
@@ -232,6 +241,7 @@ import { confirmDialog } from "../../dialog";
 import { applySiteInfo, siteInfo } from "../../siteInfo";
 import SeoPreview from "../../components/admin/SeoPreview.vue";
 import ToggleSwitch from "../../components/admin/ToggleSwitch.vue";
+import AdminSkeleton from "../../components/admin/AdminSkeleton.vue";
 import {
   SEO_DEFAULT_TAGLINE, VERIFICATION_KEYS, VERIFICATION_LABELS, approxChars, defaultDescription, defaultSeoConfig, defaultTitle,
   evaluateSeo, extractVerification, parseKeywords, parseSeoConfig, renderHomeHead, renderRobotsTxt, renderSitemapXml, resolveSeo, siteInfoOf,

@@ -17,12 +17,12 @@ test('后台所有子路由共享同一个shell key，独立登录/公开页仍�
   assert.match(source('App.vue'), /:key="workspaceRouteKey\(route\)"/);
 });
 
-test('会话重验证不卸载已验证的后台面板，仍保持每次服务端鉴权', () => {
+test('会话重验证不卸载已验证的后台面板，进入后台时校验、后台内切换在后台复核', () => {
   const shell = source('views/admin/AdminShell.vue');
   assert.match(shell, /const loading = computed\(\(\) => !session.initialized \|\| !session.me\)/);
   assert.doesNotMatch(shell, /const loading = computed\(\(\) => session.loading/);
   assert.match(source('router.ts'), /checkAdminEntry\(\(\) => session.restore\(true\)/);
-  assert.match(shell, /name="admin-panel" mode="out-in"/);
+  assert.match(shell, /name="admin-panel" :duration="\{ enter: 0, leave: 140 \}"/);
   assert.match(shell, /class="admin-route-panel"/);
   assert.match(shell, /\.inert = true/);
 });

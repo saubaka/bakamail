@@ -25,7 +25,16 @@ export type LoaderController = {
   dispose(): void;
 };
 
-export function createLoader(onChange: (visible: boolean) => void, timers: LoaderTimers = realTimers): LoaderController {
+// 后台右侧：页面自己等首批数据再入场（admin/pageGate.ts），加载圆环只在真的慢（切换页面代码、恢复会话）时出现，
+// 而且不再压住内容：数据一到就显示，圆环自己淡出
+export const ADMIN_LOADER_OPTIONS: LoaderOptions = { startDelay: 300, minShow: 200, gate: false };
+
+export type LoaderOptions = { startDelay?: number; minShow?: number; gate?: boolean };
+
+export function createLoader(onChange: (visible: boolean) => void, timers: LoaderTimers = realTimers, options: LoaderOptions = {}): LoaderController {
+  const startDelay = options.startDelay ?? START_DELAY_MS;
+  const minShow = options.minShow ?? MIN_SHOW_MS;
+  const gate = options.gate ?? true;
   let visible = false;
   let shownAt = 0;
   let startTimer = 0;
@@ -35,14 +44,14 @@ export function createLoader(onChange: (visible: boolean) => void, timers: Loade
     startTimer = 0;
     if (!busy || visible) return;
     visible = true; shownAt = timers.now();
-    gateUntil = shownAt + 60_000;
+    if (gate) gateUntil = shownAt + 60_000;
     onChange(true);
   };
   const hide = (): void => {
     endTimer = 0;
     if (busy || !visible) return;
     visible = false;
-    gateUntil = timers.now() + FADE_MS;
+    if (gate) gateUntil = timers.now() + FADE_MS;
     onChange(false);
   };
   return {
@@ -51,14 +60,14 @@ export function createLoader(onChange: (visible: boolean) => void, timers: Loade
       busy = next;
       if (busy) {
         if (endTimer) { timers.clear(endTimer); endTimer = 0; }
-        if (visible) gateUntil = timers.now() + 60_000;
-        else if (!startTimer) startTimer = timers.set(show, START_DELAY_MS);
+        if (visible) { if (gate) gateUntil = timers.now() + 60_000; }
+        else if (!startTimer) startTimer = timers.set(show, startDelay);
         return;
       }
       if (startTimer) { timers.clear(startTimer); startTimer = 0; }
       if (!visible) return;
-      const remaining = Math.max(0, MIN_SHOW_MS - (timers.now() - shownAt));
-      gateUntil = timers.now() + remaining + FADE_MS;
+      const remaining = Math.max(0, minShow - (timers.now() - shownAt));
+      if (gate) gateUntil = timers.now() + remaining + FADE_MS;
       if (endTimer) timers.clear(endTimer);
       endTimer = timers.set(hide, remaining);
     },
@@ -66,7 +75,7 @@ export function createLoader(onChange: (visible: boolean) => void, timers: Loade
       if (startTimer) timers.clear(startTimer);
       if (endTimer) timers.clear(endTimer);
       startTimer = 0; endTimer = 0;
-      gateUntil = 0;
+      if (gate) gateUntil = 0;
     },
   };
 }

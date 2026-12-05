@@ -1,7 +1,7 @@
 <template>
   <section v-motion="{ kind: 'feature' }" class="admin-panel is-wide" aria-labelledby="entry-settings-title">
     <div class="panel-heading"><div><span class="eyebrow">后台入口</span><h2 id="entry-settings-title">自定义管理员路径</h2><p>修改后旧地址立即停用，会话和邮局账号不变；页面无刷新切换到新地址。</p></div></div>
-    <p v-if="loading" class="admin-page-state" role="status">正在读取入口设置…</p>
+    <AdminSkeleton v-if="!loaded && !error" variant="block" height="var(--entry-skeleton-h, 190px)" label="正在读取入口设置…" />
     <form v-if="loaded" class="form-grid" @submit.prevent="save">
       <label class="field field--wide"><span class="field__label">后台路径</span><input v-model="draft" maxlength="49" autocomplete="off" autocapitalize="none" spellcheck="false" :disabled="loading || saving || uncertain" aria-describedby="entry-settings-help" /><small id="entry-settings-help">使用 / 开头的单层路径，3–48 位小写字母、数字、短横线或下划线，首位字母。请在保存后更新书签。</small></label>
       <p v-if="draftProblem" class="field-error field--wide" role="status">{{ draftProblem }}</p>
@@ -9,7 +9,7 @@
       <button v-press-feedback="'submit'" type="submit" class="button button--primary" :disabled="loading || saving || uncertain || draft === saved?.adminBase || Boolean(draftProblem)" :aria-busy="saving">{{ saving ? "正在保存…" : "保存后台路径" }}</button>
     </form>
     <p v-if="error" v-capsule-notice class="form-error" role="alert">{{ error }}</p>
-    <button v-if="!loaded || error" class="button button--soft" type="button" :disabled="loading || saving" @click="load">重新读取已保存入口</button>
+    <button v-if="error && !loading" class="button button--soft" type="button" :disabled="saving" @click="load">重新读取已保存入口</button>
   </section>
 </template>
 
@@ -20,6 +20,7 @@ import { api, toast } from "../../api";
 import { adminPathProblem } from "../../../../shared/adminPaths";
 import { installAdminRoutes } from "../../router";
 import type { EntrySettings } from "../../auth/installation";
+import AdminSkeleton from "./AdminSkeleton.vue";
 const router = useRouter();
 const route = useRoute();
 const saved = ref<EntrySettings | null>(null);

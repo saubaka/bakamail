@@ -13,7 +13,7 @@
           {{ saving ? "保存中…" : "保存策略" }}
         </button>
       </div>
-      <p v-if="!panels.policy.loaded && panels.policy.loading" class="admin-page-state" role="status">正在读取安全策略…</p>
+      <AdminSkeleton v-if="!panels.policy.loaded && !panels.policy.error" variant="fields" :count="8" label="正在读取安全策略…" />
       <p v-capsule-notice="{ action: { label: '重试读取', run: async () => { await readPolicy(); } } }" v-if="panels.policy.error" class="mail-notice" role="alert">策略读取失败：{{ panels.policy.error }}{{ panels.policy.loaded ? "；当前表单值尚未复核，已暂停编辑。" : "；真实设置未读取前禁止保存。" }} <button class="button button--soft" type="button" :disabled="panels.policy.loading || saving" @click="readPolicy">重试读取</button></p>
       <p v-capsule-notice v-if="actionError" class="form-error" role="alert">{{ actionError }}</p>
       <form v-if="panels.policy.loaded" id="security-policy-form" class="form-grid" @submit.prevent="save">
@@ -62,11 +62,11 @@
 
     <section v-motion="{ kind: 'compact', delay: 60 }" class="managed-page-card">
       <div class="panel-heading">
-        <div><h2>最近登录记录</h2><p>全站最近一小时注册尝试 {{ panels.policy.loaded ? `${recentRegisterAttempts} 次` : "未读取" }}，最近 24 小时 {{ panels.policy.loaded ? `${recentDailyRegisterAttempts} 次` : "未读取" }}；限额按每个来源计算，包含成功和失败请求。</p></div>
+        <div><h2>最近登录记录</h2><p>全站最近一小时注册尝试 <template v-if="panels.policy.loaded">{{ recentRegisterAttempts }} 次</template><span v-else-if="!panels.policy.error" class="admin-skeleton-inline"><span class="sr-only">读取中</span></span><template v-else>未读取</template>，最近 24 小时 <template v-if="panels.policy.loaded">{{ recentDailyRegisterAttempts }} 次</template><span v-else-if="!panels.policy.error" class="admin-skeleton-inline"><span class="sr-only">读取中</span></span><template v-else>未读取</template>；限额按每个来源计算，包含成功和失败请求。</p></div>
         <label class="field admin-inline-filter"><span class="field__label">类型</span><select v-theme-control v-model="loginScope"><option value="all">全部</option><option value="mail-login">邮箱登录</option><option value="admin-login">后台登录</option><option value="register">注册</option></select></label>
       </div>
       <p v-capsule-notice="{ action: { label: '重试读取', run: async () => { await readLogins(); } } }" v-if="panels.logins.error" class="mail-notice" role="alert">登录记录读取失败：{{ panels.logins.error }}{{ panels.logins.loaded ? "；下方为上次数据。" : "" }} <button class="button button--soft" type="button" :disabled="panels.logins.loading" @click="readLogins">重试读取</button></p>
-      <p v-if="!panels.logins.loaded && panels.logins.loading" class="admin-page-state" role="status">正在读取登录记录…</p>
+      <AdminSkeleton v-if="!panels.logins.loaded && !panels.logins.error" variant="rows" :count="5" label="正在读取登录记录…" />
       <div v-if="panels.logins.loaded" class="table-scroll"><table v-stack-table class="admin-table">
         <thead><tr><th>时间</th><th>类型</th><th>账号</th><th>匿名来源指纹</th><th>结果</th><th>原因</th><th></th></tr></thead>
         <tbody>
@@ -91,9 +91,9 @@
     </section>
 
     <section v-motion="{ kind: 'compact', delay: 80 }" class="managed-page-card">
-      <div class="panel-heading"><div><h2>来源封禁与冷却</h2><p>包括手动封禁和自动冷却。页面只显示来源的指纹，不显示真实 IP。解除封禁会记入操作日志，但不会重置请求次数限制。</p></div><button class="button button--soft" type="button" :disabled="panels.blocked.loading || Boolean(actionBusy)" @click="readBlocked">{{ panels.blocked.loading ? "读取中…" : "刷新" }}</button></div>
+      <div class="panel-heading"><div><h2>来源封禁与冷却</h2><p>包括手动封禁和自动冷却。页面只显示来源的指纹，不显示真实 IP。解除封禁会记入操作日志，但不会重置请求次数限制。</p></div><button class="button button--soft" type="button" :disabled="panels.blocked.loading || Boolean(actionBusy)" @click="readBlocked">{{ panels.blocked.loading && panels.blocked.loaded ? "读取中…" : "刷新" }}</button></div>
       <p v-capsule-notice="{ action: { label: '重试读取', run: async () => { await readBlocked(); } } }" v-if="panels.blocked.error" class="mail-notice" role="alert">封禁列表读取失败：{{ panels.blocked.error }}{{ panels.blocked.loaded ? "；下方保留上次数据。" : "" }} <button class="button button--soft" type="button" :disabled="panels.blocked.loading" @click="readBlocked">重试读取</button></p>
-      <p v-if="!panels.blocked.loaded && panels.blocked.loading" class="admin-page-state" role="status">正在读取封禁来源…</p>
+      <AdminSkeleton v-if="!panels.blocked.loaded && !panels.blocked.error" variant="rows" :count="2" label="正在读取封禁来源…" />
       <div v-if="panels.blocked.loaded && blocked.length" class="table-scroll"><table v-stack-table class="admin-table">
         <thead><tr><th>指纹</th><th>类型</th><th>原因</th><th>操作者</th><th>封禁时间</th><th></th></tr></thead>
         <tbody>
@@ -113,7 +113,7 @@
     <section v-motion="{ kind: 'compact', delay: 100 }" class="managed-page-card">
       <div class="panel-heading"><div><h2>操作日志</h2><p>审计记录只读，不提供修改或删除。</p></div><label class="field admin-inline-filter"><span class="field__label">筛选</span><input v-model="auditQuery" type="search" placeholder="操作、对象或摘要" /></label></div>
       <p v-capsule-notice="{ action: { label: '重试读取', run: async () => { await readAudits(); } } }" v-if="panels.audits.error" class="mail-notice" role="alert">操作日志读取失败：{{ panels.audits.error }}{{ panels.audits.loaded ? "；下方为上次数据。" : "" }} <button class="button button--soft" type="button" :disabled="panels.audits.loading" @click="readAudits">重试读取</button></p>
-      <p v-if="!panels.audits.loaded && panels.audits.loading" class="admin-page-state" role="status">正在读取操作日志…</p>
+      <AdminSkeleton v-if="!panels.audits.loaded && !panels.audits.error" variant="rows" :count="5" label="正在读取操作日志…" />
       <div v-if="panels.audits.loaded" class="table-scroll"><table v-stack-table class="admin-table">
         <thead><tr><th>时间</th><th>操作者</th><th>操作</th><th>对象</th><th>摘要</th><th>请求 ID</th></tr></thead>
         <tbody>
@@ -133,7 +133,7 @@
     <section v-motion="{ kind: 'compact', delay: 140 }" class="managed-page-card">
       <h2>在线后台会话</h2>
       <p v-capsule-notice="{ action: { label: '重试读取', run: async () => { await readSessions(); } } }" v-if="panels.sessions.error" class="mail-notice" role="alert">在线会话读取失败：{{ panels.sessions.error }}{{ panels.sessions.loaded ? "；下方保留上次数据。" : "" }} <button class="button button--soft" type="button" :disabled="panels.sessions.loading" @click="readSessions">重试读取</button></p>
-      <p v-if="!panels.sessions.loaded && panels.sessions.loading" class="admin-page-state" role="status">正在读取在线会话…</p>
+      <AdminSkeleton v-if="!panels.sessions.loaded && !panels.sessions.error" variant="rows" :count="2" label="正在读取在线会话…" />
       <div v-if="panels.sessions.loaded && sessions.length" class="table-scroll"><table v-stack-table class="admin-table">
         <thead><tr><th>管理员</th><th>客户端</th><th>建立时间</th><th>最近活动</th><th>到期</th><th></th></tr></thead>
         <tbody>
@@ -161,6 +161,7 @@ import { confirmDialog } from "../../dialog";
 import { useAdminSessionStore } from "../../stores/adminSession";
 import TotpSettings from "../../components/admin/TotpSettings.vue";
 import BakaIdAdminCard from "../../components/admin/BakaIdAdminCard.vue";
+import AdminSkeleton from "../../components/admin/AdminSkeleton.vue";
 
 type LoginRow = {
   id: number;

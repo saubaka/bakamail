@@ -3,12 +3,12 @@
     <section v-motion="{ kind: 'feature' }" class="admin-panel is-wide" :aria-busy="loading || working">
       <div class="panel-heading">
         <div>
-          <span class="eyebrow">人机验证</span>
+          <span class="eyebrow">验证服务</span>
           <h2>Cloudflare Turnstile</h2>
         </div>
-        <span class="badge" :class="badge.tone">{{ badge.label }}</span>
+        <span class="badge" :class="[badge.tone, { 'is-pending': !state && !error }]">{{ badge.label }}</span>
       </div>
-      <p v-if="loading && !state" class="admin-page-state" role="status">正在读取…</p>
+      <AdminSkeleton v-if="!state && !error" variant="block" height="var(--hv-skeleton-h)" label="正在读取人机验证设置…" />
       <p v-if="error" v-capsule-notice class="form-error" role="alert">{{ error }} <button class="button button--soft" type="button" :disabled="loading" @click="load">重试</button></p>
       <p v-if="state?.testingKeys" class="hv-warn" role="status">当前是 Cloudflare 的测试密钥，所有请求都会通过，上线前请换成正式密钥。</p>
 
@@ -74,7 +74,7 @@
       </template>
     </section>
 
-    <section v-if="state" v-motion="{ kind: 'compact', delay: 60 }" class="admin-panel is-wide hv-stats" aria-labelledby="hv-stats-title">
+    <section v-if="state || !error" v-motion="{ kind: 'compact', delay: 60 }" class="admin-panel is-wide hv-stats" aria-labelledby="hv-stats-title">
       <div class="panel-heading">
         <div>
           <span class="eyebrow">运行情况</span>
@@ -85,13 +85,13 @@
       <p v-if="statsError" v-capsule-notice class="form-error" role="alert">{{ statsError }} <button class="button button--soft" type="button" :disabled="statsLoading" @click="loadStats()">重试</button></p>
       <div class="hv-chart" :aria-busy="statsLoading">
         <TrendChart v-if="series" :series="chartSeries" :buckets="buckets" :range="range" :label="`最近${rangeLabel}的人机验证趋势`" />
-        <p v-else-if="!statsError" class="admin-page-state" role="status">正在读取统计…</p>
+        <AdminSkeleton v-else-if="!statsError" variant="block" height="276px" label="正在读取统计…" />
       </div>
       <p v-if="series" class="hv-inline hv-stats__foot">
         最近一次问题：{{ series.lastError || "无" }}<template v-if="series.lastAt">（{{ formatTime(series.lastAt) }}）</template>
       </p>
       <div class="hv-actions">
-        <button class="button button--danger" type="button" :disabled="working || (!state.siteKey && !state.hasSecret)" @click="clearAll">{{ busy === "clear" ? "正在清除…" : "清除配置并恢复内建验证码" }}</button>
+        <button class="button button--danger" type="button" :disabled="working || !state || (!state.siteKey && !state.hasSecret)" @click="clearAll">{{ busy === "clear" ? "正在清除…" : "清除配置并恢复内建验证码" }}</button>
       </div>
     </section>
   </div>
@@ -107,6 +107,7 @@ import {
 import PasswordField from "../../components/PasswordField.vue";
 import RangeTabs from "../../components/admin/RangeTabs.vue";
 import TrendChart from "../../components/admin/TrendChart.vue";
+import AdminSkeleton from "../../components/admin/AdminSkeleton.vue";
 import { TREND_RANGES, aggregate, type TrendRange } from "../../admin/trend";
 import TurnstileWidget from "../../components/TurnstileWidget.vue";
 import { confirmDialog } from "../../dialog";
@@ -135,7 +136,7 @@ const canPreview = computed(() => Boolean(state.value?.siteKey && state.value.ha
 
 const badge = computed(() => {
   const s = state.value;
-  if (!s) return { label: "未读取", tone: "badge--gray" };
+  if (!s) return { label: error.value ? "未读取" : "读取中", tone: "badge--gray" };
   if (s.enabled && s.verified) return { label: "已启用", tone: "badge--mint" };
   if (s.verified) return { label: "已验证，未启用", tone: "badge--blue" };
   if (s.siteKey && s.hasSecret) return { label: "待验证", tone: "badge--yellow" };
@@ -263,6 +264,9 @@ onBeforeUnmount(() => { statsController?.abort(); window.clearInterval(statsTime
 </script>
 
 <style scoped>
+/* 占位高度与读取后三个分区的实际高度一致（桌面约 620px，窄屏约 740px），数据到达时下面的卡片不被推动 */
+.hv { --hv-skeleton-h: 620px; }
+@media (max-width: 700px) { .hv { --hv-skeleton-h: 740px; } }
 .hv h3 { margin: 0; font-size: 14px; font-weight: 650; }
 .hv-section { margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--line); }
 .hv-section__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }

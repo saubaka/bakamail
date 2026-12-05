@@ -3,10 +3,10 @@
     <div class="panel-heading">
       <div>
         <span class="eyebrow">邀请管理</span>
-        <h2>邀请码</h2>
+        <h2>生成与使用记录</h2>
         <p>完整邀请码只在创建后显示一次，列表里只保留前几位。</p>
       </div>
-      <button class="button button--soft" type="button" :disabled="loading || creating || Boolean(revokingId)" @click="load">{{ loading ? "刷新中…" : "刷新" }}</button>
+      <button class="button button--soft" type="button" :disabled="loading || creating || Boolean(revokingId)" @click="load">{{ loading && loaded ? "刷新中…" : "刷新" }}</button>
     </div>
     <p class="mail-notice">每次成功注册计为使用一次。无限制仅适用于邀请码，验证码与注册安全限制仍然生效。</p>
     <p v-capsule-notice="{ action: { label: '重试读取', run: async () => { await load(); } } }" v-if="loadError" class="mail-notice" role="alert">
@@ -118,7 +118,7 @@
       </tbody>
     </table>
     </div>
-    <p v-if="loading && !loaded" class="admin-page-state" role="status">正在读取邀请码…</p>
+    <AdminSkeleton v-if="!loaded && !loadError" variant="rows" :count="4" label="正在读取邀请码…" />
     <p v-else-if="loaded && !loadError && filteredInvites.length === 0" class="mail-empty">没有符合条件的邀请码</p>
     <p v-if="lastLoadedAt" class="admin-page-state">最近成功读取：{{ lastLoadedAt }}</p>
     <p v-capsule-notice v-if="actionError" class="form-error" role="alert">{{ actionError }}</p>
@@ -129,6 +129,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { ApiError, api, toast } from "../../api";
 import { confirmDialog } from "../../dialog";
+import AdminSkeleton from "../../components/admin/AdminSkeleton.vue";
 import { useAdminSessionStore } from "../../stores/adminSession";
 import { INVITE_MAX_USES, INVITE_MAX_TTL_HOURS, inviteLimitsProblem, inviteStatus, inviteRemaining, type InviteSummary as Invite } from '../../../../shared/invitePolicy.ts';
 

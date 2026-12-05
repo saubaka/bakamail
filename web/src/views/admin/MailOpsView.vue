@@ -3,14 +3,13 @@
     <section v-motion="{ kind: 'feature' }" class="managed-page-card">
       <div class="panel-heading">
         <div><span class="eyebrow">DELIVERY</span><h2>出站队列</h2><p>显示邮局里正在排队、等待投递的邮件。</p></div>
-        <button class="button button--soft" type="button" :disabled="loading" @click="loadAll">{{ loading ? "正在采样…" : "重新采样" }}</button>
+        <button class="button button--soft" type="button" :disabled="loading" @click="loadAll">{{ loading && sampled ? "正在采样…" : "重新采样" }}</button>
       </div>
       <p v-capsule-notice="{ action: { label: '重试读取', run: async () => { await loadQueue(); } } }" v-if="queueError" class="mail-notice" role="alert">
         队列读取失败：{{ queueError }}{{ queueLoaded ? "；下方保留上次成功采样的结果。" : "" }}
         <button class="button button--soft" type="button" :disabled="queueLoading" @click="loadQueue">重试队列</button>
       </p>
-      <p v-if="!queueLoaded && queueLoading" class="admin-page-state" role="status">正在读取出站队列…</p>
-      <p v-else-if="!queueLoaded && !queueError" class="admin-page-state">尚未读取队列。</p>
+      <AdminSkeleton v-if="!queueLoaded && !queueError" variant="rows" :count="2" label="正在读取出站队列…" />
       <p v-if="queueLoaded && !queueStatsAvailable" class="mail-notice">读取不到邮局的数据目录，下面的队列结果不一定准确。空列表不代表没有积压，请到服务器上核对。</p>
       <p v-if="queueLoaded && queue.length === 0 && queueStatsAvailable" class="mail-empty">{{ queueError ? "上次成功采样时没有积压；当前状态未知" : "没有积压的投递任务" }}</p>
       <div v-if="queueLoaded && queue.length > 0" class="table-scroll"><table v-stack-table class="admin-table">
@@ -27,10 +26,10 @@
     </section>
 
     <section v-motion="{ kind: 'compact', delay: 60 }" class="managed-page-card">
-      <div class="panel-heading"><div><h2>域名与证书自检</h2><p>逐项检查 DNS、TLS 与常用邮件端口。</p></div><button v-if="canCheckDomain" class="button button--soft" type="button" :disabled="checksLoading" @click="loadChecks">{{ checksLoading ? "检查中…" : "重新检查" }}</button></div>
+      <div class="panel-heading"><div><h2>域名与证书自检</h2><p>逐项检查 DNS、TLS 与常用邮件端口。</p></div><button v-if="canCheckDomain" class="button button--soft" type="button" :disabled="checksLoading" @click="loadChecks">{{ checksLoading && checksLoaded ? "检查中…" : "重新检查" }}</button></div>
       <p v-if="!canCheckDomain" class="mail-notice">当前管理员没有域名自检权限。</p>
       <p v-capsule-notice="{ action: { label: '重试读取', run: async () => { await loadChecks(); } } }" v-else-if="checksError" class="mail-notice" role="alert">自检失败：{{ checksError }}{{ checksLoaded ? "；下方保留上次结果。" : "" }} <button class="button button--soft" type="button" :disabled="checksLoading" @click="loadChecks">重试自检</button></p>
-      <p v-if="canCheckDomain && !checksLoaded && checksLoading" class="admin-page-state" role="status">正在检查域名与证书…</p>
+      <AdminSkeleton v-if="canCheckDomain && !checksLoaded && !checksError" variant="rows" :count="7" label="正在检查域名与证书…" />
       <div v-for="check in canCheckDomain ? checks : []" :key="check.key" class="check-row">
         <span class="badge" :class="`badge--${check.status}`">{{ check.label }}</span>
         <span>{{ check.detail }}</span>
@@ -43,7 +42,7 @@
       <div class="panel-heading">
         <div><h2>投递日志</h2><p>页面切到后台时会暂停自动刷新。</p></div>
         <div class="mail-log-actions">
-          <button class="button button--soft" type="button" :disabled="logsLoading" @click="loadLogs">{{ logsLoading ? '读取中…' : '刷新日志' }}</button>
+          <button class="button button--soft" type="button" :disabled="logsLoading" @click="loadLogs">{{ logsLoading && logsLoaded ? '读取中…' : '刷新日志' }}</button>
           <button class="button button--soft" type="button" :disabled="!logsAvailable" @click="copyLogs">复制诊断片段</button>
         </div>
       </div>
@@ -53,7 +52,7 @@
         <label class="check-field"><input v-model="autoRefresh" type="checkbox" />每 30 秒自动刷新</label>
       </div>
       <p v-capsule-notice="{ action: { label: '重试读取', run: async () => { await loadLogs(); } } }" v-if="logsError" class="mail-notice" role="alert">日志读取失败：{{ logsError }}{{ logsLoaded ? "；保留上次结果。" : "" }} <button class="button button--soft" type="button" :disabled="logsLoading" @click="loadLogs">重试日志</button></p>
-      <p v-if="!logsLoaded && logsLoading" class="admin-page-state" role="status">正在读取投递日志…</p>
+      <AdminSkeleton v-if="!logsLoaded && !logsError" variant="block" height="320px" label="正在读取投递日志…" />
       <p v-if="logsLoaded && !logsAvailable" class="mail-notice">{{ logsHint || "当前没有可用的容器日志。" }}</p>
       <p v-capsule-notice="{ tone: logsStale ? 'warning' : 'info' }" v-if="logsLoaded && logsAvailable && logsHint" class="mail-notice" :role="logsStale ? 'alert' : 'status'">{{ logsHint }}</p>
       <pre v-if="logsLoaded && logsAvailable" class="mail-body__text log-block">{{ filteredLogLines.join("\n") || "没有匹配的日志" }}</pre>
@@ -67,6 +66,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { ApiError, formatSize, toast } from "../../api";
 import { readMailQueue, checkMailDomain, readMailLogs, type DomainCheck as CheckItem, type QueueItem } from "../../api/mailOps";
 import { useAdminSessionStore } from "../../stores/adminSession";
+import AdminSkeleton from "../../components/admin/AdminSkeleton.vue";
 
 const queue = ref<QueueItem[]>([]);
 const session = useAdminSessionStore();
@@ -94,6 +94,8 @@ const lineLimit = ref(200);
 const logQuery = ref("");
 const autoRefresh = ref(false);
 const loading = ref(false);
+// 第一次三项都读完之后，再点“重新采样”才显示进行中文字；首次读取期间按钮文字不变
+const sampled = ref(false);
 let refreshTimer = 0;
 let logsRequest = 0;
 let active = true;
@@ -167,7 +169,7 @@ async function loadAll(): Promise<void> {
   try {
     await Promise.all([loadQueue(), loadChecks(), loadLogs()]);
   } finally {
-    if (active) loading.value = false;
+    if (active) { loading.value = false; sampled.value = true; }
   }
 }
 
