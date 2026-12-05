@@ -60,7 +60,8 @@ test("入场动画的三个入口都经过滚动保护，样式里有对应的�
   assert.match(source("motion.ts"), /withScrollHold\(element, \(\) => \[/);
   assert.match(source("motion.ts"), /withScrollHold\(element, \(\) => record\.animations, delay\)/);
   assert.match(source("motion.ts"), /new ResizeObserver\(\(\[entry\]\) => \{/);
-  assert.match(source("admin/entrance.ts"), /withScrollHold\(element, \(\) => element\.animate/);
+  assert.match(source("admin/entrance.ts"), /if \(host\) holdScroll\(host, animation\);/);
+  assert.match(source("admin/entrance.ts"), /const hosts = scrollHosts\(units\);/, "先在读布局阶段一次找好滚动容器，再统一开始播放");
   assert.match(source("cardParts.ts"), /withScrollHold\(part, \(\) => part\.animate/);
   assert.match(source("styles/theme/base.css"), /\[data-entrance-hold\] \{ overflow-y: hidden !important; \}/);
 });

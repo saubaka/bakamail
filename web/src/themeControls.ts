@@ -10,6 +10,16 @@ export function calendarDays(year: number, month: number): Array<string | null> 
   return [...Array<null>(leading).fill(null), ...Array.from({ length: new Date(year, month + 1, 0).getDate() }, (_, i) => `${year}-${pad(month + 1)}-${pad(i + 1)}`)];
 }
 
+// 后台换页时旧页面留在原处，等新页面准备好才离场（AdminShell.vue）；Vue 会先跑完旧页面里所有控件的卸载钩子，
+// 这时若立刻拿掉加上去的按钮，留在原处的旧页面就会先变样。所以等一下：控件在正在离场的页面里时，
+// 加上去的按钮随整个页面一起移除；其他情况（控件本身被拿掉）照常马上清理。
+function removeLater(native: Element, remove: () => void): void {
+  queueMicrotask(() => {
+    if (native.isConnected && native.closest(".admin-route-panel[data-leaving]")) return;
+    remove();
+  });
+}
+
 function enhance(native: NativeControl): Controller {
   if (native.tagName === "INPUT" && (native as HTMLInputElement).type === "number") return enhanceNumber(native as HTMLInputElement);
   const isSelect = native.tagName === "SELECT";
@@ -155,7 +165,7 @@ function enhance(native: NativeControl): Controller {
   trigger.addEventListener("keydown", keyboard);
   native.addEventListener("change", sync);
   sync(); queueMicrotask(sync);
-  return { sync, destroy() { destroyed = true; close(); trigger.remove(); native.removeEventListener("change", sync); trigger.removeEventListener("click", click); trigger.removeEventListener("keydown", keyboard); } };
+  return { sync, destroy() { destroyed = true; close(); native.removeEventListener("change", sync); trigger.removeEventListener("click", click); trigger.removeEventListener("keydown", keyboard); removeLater(native, () => trigger.remove()); } };
 }
 function enhanceNumber(input: HTMLInputElement): Controller {
   const row = document.createElement("span"); row.className = "themed-number-stepper";
@@ -173,7 +183,7 @@ function enhanceNumber(input: HTMLInputElement): Controller {
   row.append(...buttons); input.after(row);
   function sync() { for (const button of buttons) button.disabled = input.disabled || input.readOnly; }
   sync();
-  return { sync, destroy() { row.remove(); input.parentElement?.classList.remove("themed-number-field"); } };
+  return { sync, destroy() { const field = input.parentElement; removeLater(input, () => { row.remove(); field?.classList.remove("themed-number-field"); }); } };
 }
 export const themedControlDirective: ObjectDirective<NativeControl> = {
   mounted(native) { controls.set(native, enhance(native)); },

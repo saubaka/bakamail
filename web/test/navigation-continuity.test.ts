@@ -22,7 +22,7 @@ test('会话重验证不卸载已验证的后台面板，进入后台时校验�
   assert.match(shell, /const loading = computed\(\(\) => !session.initialized \|\| !session.me\)/);
   assert.doesNotMatch(shell, /const loading = computed\(\(\) => session.loading/);
   assert.match(source('router.ts'), /checkAdminEntry\(\(\) => session.restore\(true\)/);
-  assert.match(shell, /name="admin-panel" :duration="\{ enter: 0, leave: 140 \}"/);
+  assert.match(shell, /<transition :css="false" @enter="onPanelEnter" @leave="onPanelLeave"/);
   assert.match(shell, /class="admin-route-panel"/);
   assert.match(shell, /\.inert = true/);
 });

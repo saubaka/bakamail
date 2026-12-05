@@ -67,7 +67,7 @@ test("入场闸门：读取很慢时到上限就放行（用占位），没有�
   assert.deepEqual(reasons, []);
   slow.advance(1);
   assert.deepEqual(reasons, ["cap"]);
-  assert.ok(PAGE_READY_CAP_MS >= 300 && PAGE_READY_CAP_MS <= 500);
+  assert.ok(PAGE_READY_CAP_MS >= 1000 && PAGE_READY_CAP_MS <= 1500, "线上常见的接口延迟都在上限以内，避免先出占位再入场一次");
 
   const empty = fakeScheduler();
   const quick: string[] = [];

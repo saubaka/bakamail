@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createStagger } from "../src/stagger.ts";
 import { aggregate, niceMax, yTicks, monotonePath, resample, lerpValues, xTickIndexes } from "../src/admin/trend.ts";
-import { collectUnits, outermost, waveDelay, WAVE_ROW_MS, WAVE_SPAN_MS, type UnitNode } from "../src/admin/entrance.ts";
+import { CARD_STEP_MS, LAYER_STEP_MS, PARTS_START_MS as ENTRANCE_PARTS_START_MS, STAT_STEP_MS, bandsOf, collectUnits, framesFor, specFor, sweepOffsets, type Unit, type UnitNode } from "../src/admin/entrance.ts";
 import { collectCardParts, partOffset, PARTS_START_MS, PARTS_STEP_MS, PARTS_MAX_STEPS, type PartNode } from "../src/cardParts.ts";
 
 test("依次入场：同一批每个晚一步，超过上限不再变长，停一会儿后从头开始", () => {
@@ -14,19 +14,51 @@ test("依次入场：同一批每个晚一步，超过上限不再变长，停�
   assert.equal(s.next(0), 0);
 });
 
-test("后台入场按位置排时间：越靠下越晚、同一行越靠右越晚，里面的元素不早于外面的卡片，超出范围不再变长", () => {
-  const frame = { top: 100, height: 800, left: 280, width: 1000 };
-  assert.equal(waveDelay({ top: 100, left: 280 }, frame), 0);
-  const card = { top: 300, left: 280 };
-  const heading = { top: 324, left: 304 };
-  const button = { top: 324, left: 1100 };
-  const lower = { top: 700, left: 280 };
-  assert.ok(waveDelay(heading, frame) >= waveDelay(card, frame), "卡片里的标题不早于卡片底板");
-  assert.ok(waveDelay(button, frame) > waveDelay(heading, frame), "同一行右边的按钮晚于左边的标题");
-  assert.ok(waveDelay(lower, frame) > waveDelay(button, frame), "下面一张卡片晚于上面一张卡片里的元素");
-  assert.equal(waveDelay({ top: 5000, left: 9000 }, frame), WAVE_SPAN_MS + WAVE_ROW_MS, "首屏以下封顶");
-  assert.equal(waveDelay({ top: -400, left: 0 }, frame), 0);
-  assert.ok(WAVE_SPAN_MS + WAVE_ROW_MS <= 300, "整页从第一个到最后一个开始，不超过 0.3 秒");
+test("后台入场沿用主题原来的参数：卡片 900ms 上浮 20px 带模糊，区块 720ms，零件 560ms 上浮 8px，表格行只做透明度 420ms", () => {
+  assert.deepEqual(specFor("card", true), { duration: 900, distance: 20, blur: true, scale: true, opacityOnly: false, icon: false });
+  assert.equal(specFor("box", false).duration, 720);
+  assert.equal(specFor("part", true).duration, 720, "卡片外的单独块按区块入场");
+  assert.deepEqual(specFor("part", false), { duration: 560, distance: 8, blur: false, scale: false, opacityOnly: false, icon: false });
+  assert.equal(specFor("part", false, "SPAN", true).icon, true);
+  assert.deepEqual(specFor("row", false, "TR"), { duration: 420, distance: 0, blur: false, scale: false, opacityOnly: true, icon: false });
+  assert.deepEqual(framesFor(specFor("card", true))[0], { opacity: 0, transform: "translate3d(0, 20px, 0) scale(.98)", filter: "blur(6px)" });
+  assert.equal(ENTRANCE_PARTS_START_MS, PARTS_START_MS, "卡片里的内容开始的时机和主题原来的 cardParts 一致");
+  assert.equal(LAYER_STEP_MS, PARTS_STEP_MS);
+  assert.equal(CARD_STEP_MS, 70);
+  assert.equal(STAT_STEP_MS, 120);
+});
+
+test("卡片里按阅读顺序排开始时间：标题旁边的按钮和标题同一行、先左后右；行与行相隔 70ms，全页第 8 行以后 35ms", () => {
+  // 标题行：眉标在上，按钮比标题高几像素但在右边，应排在标题后面
+  const heading = [
+    { top: 360, bottom: 375, left: 300 },
+    { top: 374, bottom: 410, left: 1000 },
+    { top: 384, bottom: 410, left: 300 },
+    { top: 412, bottom: 430, left: 300 },
+  ];
+  assert.deepEqual(sweepOffsets(heading).offsets, [0, 95, 70, 140]);
+  const tall = Array.from({ length: 12 }, (_, i) => ({ top: i * 50, bottom: i * 50 + 30, left: 0 }));
+  const t = sweepOffsets(tall).offsets;
+  assert.equal(t[8], 8 * 70);
+  assert.equal(t[11], 8 * 70 + 3 * 35);
+  assert.equal(sweepOffsets(tall, 2).offsets[3], 2 * 70 + 35, "前面卡片已经走过的行数算进全页的 8 行");
+  const rows = Array.from({ length: 3 }, (_, i) => ({ top: i * 40, bottom: i * 40 + 36, left: 0, row: true }));
+  assert.deepEqual(sweepOffsets(rows).offsets, [0, 45, 90], "表格行相隔 45ms");
+});
+
+test("同一行很宽时下一行等它右边的出来再走；并排的卡片同一排、右边晚 70ms，统计卡 120ms，上下不重叠的是下一排", () => {
+  const fields = Array.from({ length: 6 }, (_, i) => ({ top: 100, bottom: 160, left: i * 150 }));
+  const { offsets } = sweepOffsets([...fields, { top: 180, bottom: 240, left: 0 }]);
+  assert.deepEqual(offsets.slice(0, 6), [0, 25, 50, 75, 100, 125]);
+  assert.ok(offsets[6]! > offsets[5]!, "下一行在上一行最右边之后");
+  const layout = bandsOf([
+    { top: 100, bottom: 400, left: 0 },
+    { top: 420, bottom: 700, left: 700 },
+    { top: 420, bottom: 760, left: 0 },
+    { top: 800, bottom: 900, left: 0, stat: true },
+    { top: 800, bottom: 900, left: 400, stat: true },
+  ]);
+  assert.deepEqual(layout, [{ band: 0, lag: 0 }, { band: 1, lag: CARD_STEP_MS }, { band: 1, lag: 0 }, { band: 2, lag: 0 }, { band: 2, lag: STAT_STEP_MS }]);
 });
 
 const hour = 3_600_000;
@@ -117,8 +149,11 @@ test("入场单位不靠选择器名单：卡片拆成标题、段落、字段�
     "part:P.mail-notice",
   ]);
   const units = collectUnits([page]);
+  const outermost = (unit: Unit<Node>): Unit<Node> => (unit.owner ? outermost(unit.owner) : unit);
   assert.equal(outermost(units.find((unit) => unit.element.tagName === "P" && unit.owner?.element.className === "admin-panel")!).element.className, "managed-page-card");
   assert.equal(collectUnits([page], (candidate) => (candidate.className === "table-scroll" ? "no" : "yes")).filter((unit) => unit.kind === "row").length, 0, "没渲染出来的不算");
+  const pruned = collectUnits([page], () => "yes", () => false, (candidate) => candidate.className !== "managed-page-card");
+  assert.deepEqual(pruned.map((unit) => unit.element.className.split(" ")[0]), ["managed-page-card", "mail-notice"], "首屏以下的卡片先不往里拆，滚到时再拆");
 
   const bar = node("DIV", "admin-page-stack", [node("DIV", "seo-savebar", [node("P", "", [], "有未保存修改"), node("DIV", "actions", [node("BUTTON", "button", [], "保存")])])]);
   assert.deepEqual(collectUnits([bar], () => "yes", (candidate) => candidate.className === "seo-savebar").map((unit) => `${unit.kind}:${unit.element.tagName}${unit.owner ? "<" + unit.owner.kind : ""}`),

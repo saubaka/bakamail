@@ -131,7 +131,7 @@ test("后台右侧：加载圆环不再压住内容，新页面由入场闸门�
   assert.doesNotMatch(source("styles/admin.css"), /html\[data-route-loading\] \.admin-route-panel/);
   assert.match(source("styles/admin.css"), /\.admin-route-panel\[data-entrance="wait"\] \{ visibility: hidden; \}/);
   assert.match(source("styles/workspace.css"), /html\[data-route-loading\] \.workspace-route-panel:not\(\.mail-panel-leave-active\) \{ opacity: 0;/);
-  assert.match(shell, /<AdminLoader :active="busy" :options="ADMIN_LOADER_OPTIONS" :hold-content="false" \/>/);
+  assert.match(shell, /<AdminLoader :active="busy \|\| panelWaiting" :options="ADMIN_LOADER_OPTIONS" :hold-content="false" \/>/);
   assert.doesNotMatch(shell, /<section v-if="loading" class="managed-page-card admin-page-state"/);
   assert.match(shell, /<p v-if="loading" class="sr-only" role="status" aria-live="polite">正在恢复管理员会话…<\/p>/);
 });
@@ -172,11 +172,16 @@ test("路由守卫：先有一个同步守卫立即记下目标；进入后台�
 test("外壳：菜单跟随目标页立即高亮，右侧加载动画只覆盖容器未加载好（校验等待、恢复会话），新页面各块依次入场而不是整体入场", () => {
   const shell = source("views/admin/AdminShell.vue");
   assert.match(shell, /:pending="navigationState\.pending"/);
-  assert.match(shell, /<AdminLoader :active="busy" :options="ADMIN_LOADER_OPTIONS" :hold-content="false" \/>/);
+  assert.match(shell, /<AdminLoader :active="busy \|\| panelWaiting" :options="ADMIN_LOADER_OPTIONS" :hold-content="false" \/>/);
   assert.match(shell, /Boolean\(navigationState\.pending\) \|\| loading\.value/);
   assert.doesNotMatch(shell, /onApiActivity|requestsInFlight/);
-  assert.match(shell, /:aria-busy="busy \? 'true' : 'false'"/);
-  assert.match(shell, /<transition name="admin-panel" :duration="\{ enter: 0, leave: 140 \}" @before-leave="releasePanel"/, "旧页面淡出时新页面已经挂载、开始读取");
+  assert.match(shell, /:aria-busy="busy \|\| panelWaiting \? 'true' : 'false'"/);
+  assert.match(shell, /<transition :css="false" @enter="onPanelEnter" @leave="onPanelLeave"/, "新页面立刻挂载并开始读取");
+  assert.match(shell, /leaveWaiters\.push\(go\)/, "旧页面留在原处，等新页面准备好再淡出");
+  assert.match(source("themeControls.ts"), /native\.closest\("\.admin-route-panel\[data-leaving\]"\)\) return;/, "留在原处的旧页面里，主题控件的按钮不会先被拿掉");
+  assert.match(source("themeControls.ts"), /removeLater\(input, \(\) => \{ row\.remove\(\);/);
+  assert.match(shell, /panel\.animate\(LEAVE_FRAMES, \{ duration: 140/, "沿用主题原来的离场：140ms 上移、缩小、模糊");
+  assert.match(shell, /<AdminLoader :active="busy \|\| panelWaiting"/, "等新页面时出现加载圆环");
   assert.doesNotMatch(shell, /mode="out-in"/);
   assert.match(shell, /<div :key="String\(childRoute\.name\)" v-admin-entrance data-entrance-owner class="admin-route-panel">/);
   assert.match(shell, /position: "fixed", top: `\$\{box\.top\}px`/, "旧页面钉在原来的屏幕位置淡出，不挤动新页面");
@@ -191,7 +196,8 @@ test("外壳：菜单跟随目标页立即高亮，右侧加载动画只覆盖�
 test("加载动画与入场样式：浅蓝圆环与三个跳动圆点、不带插画、只用令牌、减少动画时关闭；样式里不再有整页入场规则和顶部粗线", () => {
   const css = source("styles/admin.css");
   assert.doesNotMatch(css, /admin-progress|@keyframes admin-rise|admin-panel-enter/, "整页入场和顶部加载线的规则都已移除");
-  assert.match(css, /\.admin-panel-leave-active \{ pointer-events: none/);
+  assert.match(css, /\.admin-route-panel\[data-leaving\] \{ z-index: 0; pointer-events: none;/);
+  assert.match(css, /\.admin-route-panel\[data-leaving\]\.is-waiting \{ opacity: \.45; \}/);
   const component = source("components/admin/AdminLoader.vue");
   const style = component.slice(component.indexOf("<style scoped>"));
   assert.doesNotMatch(style, /gradient/i);

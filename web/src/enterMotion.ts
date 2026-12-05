@@ -56,6 +56,40 @@ function contentFits(host: HTMLElement): boolean {
   return fits;
 }
 
+// 一次排很多动画时用：先在读布局阶段找好每个元素的滚动容器、判断要不要压住滚动条，再在写的阶段统一登记，
+// 避免读一次样式、写一次动画来回交替（每次都会逼浏览器重新算样式）
+export function scrollHostFor(element: Element, memo: Map<Element, HTMLElement | null>): HTMLElement | null {
+  const parent = element.parentElement;
+  if (!parent) return null;
+  if (memo.has(parent)) return memo.get(parent)!;
+  let host: HTMLElement | null = null;
+  if (typeof getComputedStyle === "function" && parent !== document.body) {
+    const overflowY = getComputedStyle(parent).overflowY;
+    host = overflowY === "auto" || overflowY === "scroll" ? parent : scrollHostFor(parent, memo);
+  }
+  memo.set(parent, host);
+  return host;
+}
+export function hostNeedsHold(host: HTMLElement): boolean {
+  return scrollHolds.has(host) || contentFits(host);
+}
+export function holdScroll(host: HTMLElement, animation: Animation, waitMs = 0): void {
+  scrollHolds.set(host, (scrollHolds.get(host) ?? 0) + 1);
+  host.dataset.entranceHold = "";
+  let released = false;
+  const release = () => {
+    if (released) return;
+    released = true;
+    const left = (scrollHolds.get(host) ?? 1) - 1;
+    if (left > 0) { scrollHolds.set(host, left); return; }
+    scrollHolds.delete(host);
+    delete host.dataset.entranceHold;
+  };
+  animation.finished.then(release, release);
+  const end = Number(animation.effect?.getComputedTiming().endTime);
+  setTimeout(release, (Number.isFinite(end) ? end : 1500) + waitMs + 600);
+}
+
 export function withScrollHold<T extends Animation | Animation[]>(element: Element, create: () => T, waitMs = 0): T {
   const host = scrollHost(element);
   const hold = host !== null && (scrollHolds.has(host) || contentFits(host));

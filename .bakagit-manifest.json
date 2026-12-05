@@ -23,7 +23,7 @@
     },
     "CHANGELOG.md": {
       "source": "CHANGELOG.md",
-      "sha256": "25e764faa7aa54aa254671864cb72733497fa007724020130cb74da9a018c410",
+      "sha256": "57dff33b0f4886a348ff4be6c2787a89a28773a4681a7894d41666f25c64a6ac",
       "executable": false
     },
     "deploy/bakamail.env.example": {
@@ -88,12 +88,12 @@
     },
     "package-lock.json": {
       "source": "package-lock.json",
-      "sha256": "e7c20fea0285d9af3155258a9b09f1c102019a54c0175fcd9aeeed2a153b03e6",
+      "sha256": "f5eec7d26404746dc9faf4af5a6f79c10d17b85790a1398acd7d0dcc834fb1ec",
       "executable": false
     },
     "package.json": {
       "source": "package.json",
-      "sha256": "12b52f7142155533c68009825add6eef917fb2fa10de7d591999cf7b16cf8e91",
+      "sha256": "6085bd881cc9b5071f3ca25902c6cc8b40cab4854fa1c365803efb1ef78d52a9",
       "executable": false
     },
     "README.en.md": {
@@ -183,7 +183,7 @@
     },
     "server/package.json": {
       "source": "server/package.json",
-      "sha256": "d5fe04956743dabc04e6e8899b79a2df6a96f34e8d4b4938ae598d09806dd296",
+      "sha256": "450448daa20800b33d8c8171a870e2bf1cadb2ee434865bd5007b5afa13476d6",
       "executable": false
     },
     "server/src/admin/accountCleanup.ts": {
@@ -693,7 +693,7 @@
     },
     "web/package.json": {
       "source": "web/package.json",
-      "sha256": "3315be201bc184625b446d114d5c4b6ecaf8a92eaf46efd6266a528109039230",
+      "sha256": "1be08ae812c8cfd50ff57e50e17c15e7915f69de597e50d65b274ea035f6f326",
       "executable": false
     },
     "web/public/apple-touch-icon.png": {
@@ -718,7 +718,7 @@
     },
     "web/src/admin/entrance.ts": {
       "source": "web/src/admin/entrance.ts",
-      "sha256": "777df03670113f881513c5ddfb22ef357b1f7c3c1c8856290121fd925227f7b1",
+      "sha256": "9028ff8dfabb6e0f3c05d5bd1590b164ac5a6811b9955b2db7d21dd20d356bf5",
       "executable": false
     },
     "web/src/admin/loader.ts": {
@@ -748,7 +748,7 @@
     },
     "web/src/admin/pageGate.ts": {
       "source": "web/src/admin/pageGate.ts",
-      "sha256": "4ca27880a935eb50fd9851b2e13962fc11c77c7efad4db0cf16cc45cb7c6f090",
+      "sha256": "4b96b62d23435a02691e76f2dfedd9683201afa71c364e1755f4b04990f017d0",
       "executable": false
     },
     "web/src/admin/railSwipe.ts": {
@@ -1058,7 +1058,7 @@
     },
     "web/src/enterMotion.ts": {
       "source": "web/src/enterMotion.ts",
-      "sha256": "6e7b7c43144e0c163ce1aab9f09657d18974fd0459be4cfe875fb8086e73b693",
+      "sha256": "dc64e527367709a3ab56a762ddbb6d5dc58070789277db8a1e84bab332e1b336",
       "executable": false
     },
     "web/src/errorState.ts": {
@@ -1268,7 +1268,7 @@
     },
     "web/src/styles/admin.css": {
       "source": "web/src/styles/admin.css",
-      "sha256": "660a6ff91b19da5c95998f36d8f5699d5d62881b651f0bfceb1a7b5167184f99",
+      "sha256": "a001b4b6db179dcf4592870e13c7e07a5ece7e3567f2d9c7a404dee84aac0266",
       "executable": false
     },
     "web/src/styles/dialogs.css": {
@@ -1343,7 +1343,7 @@
     },
     "web/src/themeControls.ts": {
       "source": "web/src/themeControls.ts",
-      "sha256": "e4efd963a6729050199881bf2968bf8c627f61e965e9e5415fa850be5c08835b",
+      "sha256": "b37c6d6486919aecdc563f2ef1ef4e451c64df7d717edb6555814e3c47dd8b82",
       "executable": false
     },
     "web/src/views/admin/AccountsView.vue": {
@@ -1358,7 +1358,7 @@
     },
     "web/src/views/admin/AdminShell.vue": {
       "source": "web/src/views/admin/AdminShell.vue",
-      "sha256": "8c8531b2db47abf91880f07438bb28d3343e5c0d0820031434e8c4eeb63eee17",
+      "sha256": "c6d15799feaa006cf90895344220662afc6cb2f8861a8869444a9c49f964a6df",
       "executable": false
     },
     "web/src/views/admin/AdminsView.vue": {
@@ -1473,7 +1473,7 @@
     },
     "web/test/admin-entrance-gate.test.ts": {
       "source": "web/test/admin-entrance-gate.test.ts",
-      "sha256": "a9065edb6135ca37f3e6173157b55355b1e7c5e58a376b709d92b9dcf718842e",
+      "sha256": "1ed51d6d128ffa01515ee3b92bdd472af27a4b069f2fb2f1a3fb4d6afbd8b125",
       "executable": false
     },
     "web/test/admin-entry.test.ts": {
@@ -1493,7 +1493,7 @@
     },
     "web/test/admin-navigation-feedback.test.ts": {
       "source": "web/test/admin-navigation-feedback.test.ts",
-      "sha256": "ce8dea452f393206eefaeef95210a82eeb10dcb12b3b733e26d76a4f448525da",
+      "sha256": "b84207210e327320a3f1e06a2571dad1fda7a3431ab87b5a12fee2a13adf7ccf",
       "executable": false
     },
     "web/test/admin-rail.test.ts": {
@@ -1753,7 +1753,7 @@
     },
     "web/test/navigation-continuity.test.ts": {
       "source": "web/test/navigation-continuity.test.ts",
-      "sha256": "eb11f96cf42cbf283698a28a5a105e4710d4c405984c4e51fd1fb53d94fdad10",
+      "sha256": "cd437ac52d1474e0dfdb337f934a94fc88e73a4daa9c9e473e847be489dc67be",
       "executable": false
     },
     "web/test/navigation-layout.test.ts": {
@@ -1843,7 +1843,7 @@
     },
     "web/test/scroll-hold.test.ts": {
       "source": "web/test/scroll-hold.test.ts",
-      "sha256": "da1bb30e83dfd0a1ec8b489ff4fa2387162552fd6665bee0a02415a18bd44efb",
+      "sha256": "2dda10c8728a7e4d9ab6a320130f03ee418669e8ae9ae6b2255e626d8b301a77",
       "executable": false
     },
     "web/test/search-polish.test.ts": {
@@ -1888,7 +1888,7 @@
     },
     "web/test/stagger-trend.test.ts": {
       "source": "web/test/stagger-trend.test.ts",
-      "sha256": "5d99d11cd9315e5b43a6de03184c49c2ef948cab669836a3f01e3438dd54d3b8",
+      "sha256": "98af9297bbaff52257bd7ae92fc56fc4e4d9c288e7904dcf343752f9a315b3b2",
       "executable": false
     },
     "web/test/stats-theme.test.ts": {

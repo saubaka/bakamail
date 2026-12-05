@@ -2,7 +2,7 @@ import { onPageRequest, type PageRequestEvent } from "../api/client.ts";
 
 // 新页面先不显示，等它挂载时发出的读取都回来（或到上限）再一次性按位置入场，
 // 避免先出空卡片、再被数据撑开、挤动下面的卡片。
-export const PAGE_READY_CAP_MS = 400;
+export const PAGE_READY_CAP_MS = 1200;
 
 export type GateScheduler = {
   setTimer(callback: () => void, ms: number): number;
