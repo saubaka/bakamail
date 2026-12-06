@@ -17,10 +17,10 @@
           <p class="intro-lead intro-stagger" style="--i: 2">{{ siteInfo.siteName }}是 Maddy 的网页端，开浏览器就能收发邮件，不用装客户端。</p>
           <div class="intro-actions intro-stagger" style="--i: 3">
             <router-link class="intro-button" :to="entry">{{ signedIn ? '进入邮箱' : '登录邮箱' }}<span aria-hidden="true">↗</span></router-link>
-            <router-link v-if="!signedIn" class="intro-text-link" to="/register">我有邀请码</router-link>
+            <router-link v-if="!signedIn" class="intro-text-link" to="/register">{{ registration.mode === "bakaid" ? "用 Baka ID 开通" : "我有邀请码" }}</router-link>
             <a v-else class="intro-text-link" href="#about">了解更多</a>
           </div>
-          <p class="intro-entry-note intro-stagger" style="--i: 4">{{ signedIn ? '你已登录' : '需要邀请码才能注册，忘记密码可以提交重置申请' }}</p>
+          <p class="intro-entry-note intro-stagger" style="--i: 4">{{ signedIn ? '你已登录' : registration.mode === 'bakaid' ? '用 Baka ID 就能开通邮箱，忘记密码可以提交重置申请' : '需要邀请码才能注册，忘记密码可以提交重置申请' }}</p>
         </div>
         <div v-intro-reveal class="intro-window" role="group" aria-label="邮箱界面示例，不读取真实邮件"><IntroMailDemo /></div>
       </section>
@@ -50,6 +50,7 @@ import { useRoute } from "vue-router";
 import BrandMark from "../components/BrandMark.vue";
 import IntroMailDemo from "../components/IntroMailDemo.vue";
 import { siteInfo } from "../siteInfo";
+import { registration } from "../registration";
 import { INTRO_FAQ, INTRO_FEATURES, SEO_REPOSITORY_URL } from "../../../shared/seo";
 import { useSessionStore } from "../stores/session";
 import { safeMailDestination } from "../auth/entryGate";

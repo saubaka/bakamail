@@ -20,6 +20,7 @@ import {
   unlinkMailbox, type FlowPurpose, type Identity,
 } from "../bakaid/store.ts";
 import { BINDING_COOKIE, BINDING_PATH, clearPendingCookie, pendingToken, setPendingCookie } from "../bakaid/mailbox.ts";
+import { effectiveRegistrationMode } from "../security/registration.ts";
 
 // Baka ID 登录（OAuth 2.0 授权码 + PKCE + OpenID Connect）。
 // 回调来自 Baka ID 的页面跳转（跨站的顶层 GET），所以这组接口不放在 /api/auth 下面（那里拒绝跨站请求），
@@ -92,6 +93,24 @@ bakaidRouter.get("/start", async (request, response) => {
   noStoreRedirect(response, authorizeUrl(discovery, active, flow, redirectUri));
 });
 
+/**
+ * 用 Baka ID 注册（注册模式为「仅 Baka ID」时）：先到 Baka ID 确认身份，回来后在注册页填账号名与密码。
+ * 这个 Baka ID 已经有邮箱时直接登录那个邮箱。
+ */
+bakaidRouter.get("/register", async (request, response) => {
+  const address = addressOf(request);
+  enforceBudget("bakaid", fingerprint("bakaid-start", address));
+  const active = activeBakaId();
+  if (!active || effectiveRegistrationMode() !== "bakaid") { noStoreRedirect(response, "/register?bakaid=register-off"); return; }
+  let discovery: Discovery;
+  try { discovery = await discover(active.issuer); } catch { noStoreRedirect(response, "/register?bakaid=unavailable"); return; }
+  const binding = ensureBinding(request, response);
+  const redirectUri = callbackUrl(request);
+  const flow = createFlow({ purpose: "register", binding, issuer: active.issuer, clientId: active.clientId, redirectUri,
+    identityHash: fingerprint("mail-login", address) });
+  noStoreRedirect(response, authorizeUrl(discovery, active, flow, redirectUri));
+});
+
 /** 刚用 Baka ID 登录、还没关联邮箱的身份（登录页据此提示「登录后会自动关联」） */
 bakaidRouter.get("/pending", (request, response) => {
   const pending = readPending(pendingToken(request));
@@ -157,6 +176,7 @@ function errorTarget(purpose: FlowPurpose | null, returnTo: string): string {
   if (purpose === "link") return "/mail/settings";
   if (purpose === "admin-login") return returnTo || entrySettings().adminBase;
   if (purpose === "admin-link") return `${returnTo || entrySettings().adminBase}/security`;
+  if (purpose === "register") return "/register";
   return "/login";
 }
 
@@ -200,6 +220,15 @@ bakaidRouter.get("/callback", async (request, response) => {
   }
 
   if (flow.purpose === "login") { await finishMailboxLogin(request, response, flow.return_to, flow.identity_hash, identity); return; }
+  if (flow.purpose === "register") {
+    // 已经有邮箱的 Baka ID 直接登录；没有的记下身份，回注册页填账号名与密码
+    if (mailboxLinkBySub(identity.issuer, identity.sub)) { await finishMailboxLogin(request, response, "/mail", flow.identity_hash, identity); return; }
+    if (effectiveRegistrationMode() !== "bakaid") { back("register-off"); return; }
+    dropPending(pendingToken(request));
+    setPendingCookie(response, createPending(identity));
+    noStoreRedirect(response, "/register?bakaid=verified");
+    return;
+  }
   if (flow.purpose === "link") {
     const result = linkMailbox(flow.mailbox, identity, flow.password);
     if (result === "taken") { back("taken"); return; }

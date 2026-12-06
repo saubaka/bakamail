@@ -254,7 +254,7 @@ create table if not exists bakaid_flows (
   id integer primary key autoincrement,
   state_hash text not null unique,
   binding_hash text not null,
-  purpose text not null check(purpose in ('login', 'link', 'admin-login', 'admin-link')),
+  purpose text not null check(purpose in ('login', 'link', 'admin-login', 'admin-link', 'register')),
   verifier_sealed text not null,
   nonce text not null,
   issuer text not null,
@@ -300,6 +300,33 @@ create unique index if not exists ux_bakaid_links_sub on bakaid_links(kind, issu
 create unique index if not exists ux_bakaid_links_mailbox on bakaid_links(mailbox) where kind = 'mailbox';
 create unique index if not exists ux_bakaid_links_admin on bakaid_links(admin_id) where kind = 'admin';
 `);
+// 旧库的 bakaid_flows 不允许 purpose = 'register'：按新定义重建（只是 10 分钟内的跳转记录，原样拷过去）
+const flowsSql = (db.prepare("select sql from sqlite_master where type = 'table' and name = 'bakaid_flows'").get() as { sql?: string } | undefined)?.sql ?? "";
+if (flowsSql && !flowsSql.includes("'register'")) {
+  db.exec(`alter table bakaid_flows rename to bakaid_flows_before_register;
+create table bakaid_flows (
+  id integer primary key autoincrement,
+  state_hash text not null unique,
+  binding_hash text not null,
+  purpose text not null check(purpose in ('login', 'link', 'admin-login', 'admin-link', 'register')),
+  verifier_sealed text not null,
+  nonce text not null,
+  issuer text not null,
+  client_id text not null,
+  redirect_uri text not null,
+  mailbox text not null default '',
+  admin_id integer,
+  password_sealed text not null default '',
+  return_to text not null default '',
+  identity_hash text not null default '',
+  created_ms integer not null,
+  expires_ms integer not null,
+  consumed_at text
+);
+insert into bakaid_flows select * from bakaid_flows_before_register;
+drop table bakaid_flows_before_register;
+create index if not exists ix_bakaid_flows_expiry on bakaid_flows(expires_ms);`);
+}
 db.exec("commit");
 } catch (error) { db.exec("rollback"); throw error; }
 

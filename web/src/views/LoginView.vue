@@ -1,18 +1,13 @@
 <template>
   <div class="login-page">
     <main id="main-content" class="login-main" tabindex="-1">
-      <section v-motion="{ kind: 'feature', reversible: false }" class="login-card card" aria-labelledby="login-title">
+      <section v-if="ready" v-motion="{ kind: 'feature', reversible: false }" class="login-card card" aria-labelledby="login-title">
         <header class="login-heading">
           <AppLogo class="login-logo" />
           <span class="login-product-name">{{ siteInfo.siteName }}</span>
           <h1 id="login-title">登录邮箱</h1>
-          <p>输入账号和密码，进入你的邮箱。</p>
+          <p>{{ pending ? `登录后会连接 ${pendingLabel}` : "输入账号和密码，进入你的邮箱。" }}</p>
         </header>
-        <div v-if="pending" class="login-bakaid-pending field--wide" role="status">
-          <p><strong>{{ pendingLabel }}</strong> 还没有连接邮箱。用邮箱密码登录一次就会连接，以后可以直接用 Baka ID 登录。</p>
-          <button class="button button--soft" type="button" :disabled="busy" @click="dropPending">不连接</button>
-        </div>
-        <p v-else-if="bakaidNote" class="login-bakaid-note" :class="`is-${bakaidNote.tone}`" role="status">{{ bakaidNote.text }}</p>
         <form class="form-grid auth-form login-form" novalidate @submit.prevent="submit">
         <label class="field field--wide">
           <span class="field__label">账号名或完整邮箱</span>
@@ -45,9 +40,10 @@
           <span class="login-alt__or" aria-hidden="true">或</span>
           <BakaIdButton :href="bakaIdStartUrl(String(route.query.redirect ?? ''))" />
         </div>
+        <p v-if="pending" class="login-text-actions"><button class="login-text-action" type="button" :disabled="busy" @click="dropPending">不连接这个 Baka ID</button></p>
         <div class="login-invitation">
-          <span>收到邀请码？</span>
-          <router-link to="/register">用邀请码开通邮箱<span aria-hidden="true">↗</span></router-link>
+          <span>{{ registration.mode === "bakaid" ? "还没有邮箱？" : "收到邀请码？" }}</span>
+          <router-link to="/register">{{ registration.mode === "bakaid" ? "用 Baka ID 开通邮箱" : "用邀请码开通邮箱" }}<span aria-hidden="true">↗</span></router-link>
         </div>
         <nav class="login-secondary-nav" aria-label="其他入口">
           <router-link to="/">了解 {{ siteInfo.siteName }}</router-link>
@@ -75,7 +71,8 @@ import { loginSubmissionState } from "../auth/loginState";
 import { probeLoginSession } from "../auth/sessionProbe";
 import { safeMailDestination } from "../auth/entryGate";
 import BakaIdButton from "../components/BakaIdButton.vue";
-import { BAKAID_RESULTS, bakaIdStartUrl, clearBakaIdPending, loadBakaIdConfig, loadBakaIdPending, type BakaIdPending } from "../api/bakaid";
+import { registration } from "../registration";
+import { BAKAID_RESULTS, BAKAID_TOAST_TONE, bakaIdStartUrl, clearBakaIdPending, loadBakaIdConfig, loadBakaIdPending, type BakaIdPending } from "../api/bakaid";
 
 const router = useRouter();
 const route = useRoute();
@@ -95,12 +92,9 @@ const lockedSeconds = computed(() => Math.max(0, Math.ceil((retryUntil.value - t
 const submission = computed(() => loginSubmissionState(busy.value, lockedSeconds.value, humanVisible.value, humanNonce.value, humanAnswer.value));
 const bakaidLogin = ref(false);
 const pending = ref<BakaIdPending | null>(null);
-const pendingLabel = computed(() => pending.value ? (pending.value.username ? `Baka ID @${pending.value.username}` : "这个 Baka ID") : "");
-const bakaidNote = computed(() => {
-  const key = String(route.query.bakaid ?? "");
-  if (!key || (key === "unlinked" && pending.value)) return null;
-  return BAKAID_RESULTS[key] ?? BAKAID_RESULTS.failed!;
-});
+const pendingLabel = computed(() => pending.value ? (pending.value.username ? `Baka ID @${pending.value.username}` : "Baka ID") : "");
+// 从 Baka ID 回来（还没连接邮箱）时，先读出这个身份再显示卡片：说明行只出现一次，不先写一种再换成另一种
+const ready = ref(route.query.bakaid !== "unlinked");
 let timer = 0;
 watch(lockedSeconds, (seconds, previous) => {
   if (!seconds && previous > 0 && humanVisible.value && !humanNonce.value) humanRef.value?.refresh();
@@ -157,13 +151,28 @@ async function submit(): Promise<void> {
 async function dropPending(): Promise<void> {
   pending.value = null;
   try { await clearBakaIdPending(); } catch { }
-  if (route.query.bakaid) await router.replace({ query: { ...route.query, bakaid: undefined } });
+}
+
+/** 地址里带的结果：出错或需要说明时弹一条胶囊通知，不在卡片里放提示框；读完把参数去掉 */
+async function announceResult(): Promise<void> {
+  const key = String(route.query.bakaid ?? "");
+  if (!key) return;
+  if (!(key === "unlinked" && pending.value)) {
+    const note = BAKAID_RESULTS[key] ?? BAKAID_RESULTS.failed!;
+    toast(note.text, BAKAID_TOAST_TONE[note.tone]);
+  }
+  await router.replace({ query: { ...route.query, bakaid: undefined } });
 }
 
 async function loadBakaId(): Promise<void> {
-  try { bakaidLogin.value = (await loadBakaIdConfig()).login; } catch { bakaidLogin.value = false; }
-  if (route.query.bakaid !== "unlinked") return;
-  try { pending.value = (await loadBakaIdPending()).pending; } catch { pending.value = null; }
+  const config = loadBakaIdConfig().then((value) => { bakaidLogin.value = value.login; }, () => { bakaidLogin.value = false; });
+  if (route.query.bakaid === "unlinked") {
+    const cap = new Promise((resolve) => window.setTimeout(resolve, 1200));
+    await Promise.race([Promise.all([config, loadBakaIdPending().then((value) => { pending.value = value.pending; }, () => { pending.value = null; })]), cap]);
+    ready.value = true;
+  }
+  await config;
+  await announceResult();
 }
 
 onMounted(async () => {

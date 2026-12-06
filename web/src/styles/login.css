@@ -69,10 +69,8 @@
 .login-alt { display: grid; gap: 14px; margin-top: 18px; }
 .login-alt__or { display: flex; align-items: center; gap: 12px; color: var(--ink-3); font-size: 12px; }
 .login-alt__or::before, .login-alt__or::after { content: ""; flex: 1 1 auto; height: 1px; background: var(--line); }
-.login-bakaid-note { margin: 0 0 16px; padding: 10px 14px; border-radius: var(--r-m); background: var(--surface-2); color: var(--ink-2); font-size: 13px; line-height: 1.7; }
-.login-bakaid-note.is-good { background: var(--good-bg); color: var(--ink); }
-.login-bakaid-note.is-bad { background: var(--bad-bg); color: var(--bad-ink); }
-.login-bakaid-pending { display: grid; gap: 10px; margin: 0 0 16px; padding: 12px 14px; border-radius: var(--r-m); background: var(--blue-100); color: var(--ink); font-size: 13px; line-height: 1.7; }
-.login-bakaid-pending p { margin: 0; }
-.login-bakaid-pending strong { font-weight: 650; overflow-wrap: anywhere; }
-.login-bakaid-pending .button { justify-self: start; }
+/* 用 Baka ID 回来、还没连接邮箱时「不连接这个 Baka ID」：放在原来 Baka ID 按钮的位置，是一行小字，不占框 */
+.login-text-actions { margin: 16px 0 0; text-align: center; }
+.login-text-action { padding: 0; border: 0; background: none; color: var(--ink-2); font: inherit; font-size: 12.5px; cursor: pointer; }
+.login-text-action:hover:not(:disabled) { color: var(--ink); text-decoration: underline; text-decoration-color: var(--blue-300); text-underline-offset: 4px; }
+.login-text-action:disabled { cursor: default; opacity: .6; }

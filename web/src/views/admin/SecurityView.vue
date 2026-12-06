@@ -50,6 +50,7 @@
             <span class="field__label">注册模式</span>
             <select v-theme-control v-model="form.registrationMode" :disabled="!canWrite || saving || panels.policy.loading || Boolean(panels.policy.error)">
               <option value="invite">仅邀请码</option>
+              <option value="bakaid" :disabled="!bakaidAvailable && savedRegistrationMode !== 'bakaid'">{{ bakaidAvailable ? "仅 Baka ID" : "仅 Baka ID（先开启 Baka ID 登录）" }}</option>
               <option value="closed">完全关闭</option>
             </select>
           </label>
@@ -206,6 +207,7 @@ type Policy = {
   registerMaxPerDay: number;
   globalFailureAlert: number;
   registrationMode: string;
+  bakaidAvailable?: boolean;
   recentRegisterAttempts?: number;
   recentDailyRegisterAttempts?: number;
 };
@@ -236,6 +238,8 @@ const panels = reactive<Record<PanelKey, PanelState>>({
 const actionBusy = ref("");
 const actionError = ref("");
 const recentRegisterAttempts = ref(0);
+const bakaidAvailable = ref(false);
+const savedRegistrationMode = ref("invite");
 const recentDailyRegisterAttempts = ref(0);
 const loginScope = ref("all");
 const auditQuery = ref("");
@@ -282,6 +286,8 @@ function readPolicy(): Promise<boolean> {
       globalFailureAlert: data.globalFailureAlert,
       registrationMode: data.registrationMode,
     });
+    bakaidAvailable.value = Boolean(data.bakaidAvailable);
+    savedRegistrationMode.value = data.registrationMode;
     recentRegisterAttempts.value = Number(data.recentRegisterAttempts ?? 0);
     recentDailyRegisterAttempts.value = Number(data.recentDailyRegisterAttempts ?? 0);
   });

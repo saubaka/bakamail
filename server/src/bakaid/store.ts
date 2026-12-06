@@ -13,7 +13,7 @@ export const PENDING_TTL_MS = 30 * 60_000;
 const VERIFIER_CONTEXT = "bakamail-bakaid-verifier-v1";
 const FLOW_PASSWORD_CONTEXT = "bakamail-bakaid-flow-password-v1";
 
-export type FlowPurpose = "login" | "link" | "admin-login" | "admin-link";
+export type FlowPurpose = "login" | "link" | "admin-login" | "admin-link" | "register";
 
 export type FlowRow = {
   id: number;

@@ -1,6 +1,27 @@
 import { config } from "../config.ts";
-import { db, getIntSetting, nowIso } from "../db.ts";
+import { db, getIntSetting, getSetting, nowIso } from "../db.ts";
+import { activeBakaId } from "../bakaid/settings.ts";
 import { attemptCount } from "./rateLimit.ts";
+
+/** 注册模式：invite 凭邀请码；bakaid 先用 Baka ID 验证身份，一个 Baka ID 开通一个邮箱，不用邀请码；closed 不开放 */
+export type RegistrationMode = "invite" | "bakaid" | "closed";
+export const REGISTRATION_MODES: readonly RegistrationMode[] = ["invite", "bakaid", "closed"];
+
+export function registrationMode(): RegistrationMode {
+  const value = getSetting("registration_mode", "invite");
+  return (REGISTRATION_MODES as readonly string[]).includes(value) ? value as RegistrationMode : "invite";
+}
+
+/** 实际生效的模式：选了仅 Baka ID、但 Baka ID 登录没有开启时，等于不开放 */
+export function effectiveRegistrationMode(): RegistrationMode {
+  const mode = registrationMode();
+  return mode === "bakaid" && !activeBakaId() ? "closed" : mode;
+}
+
+/** 写进页面的注册模式（首屏就用对的文字，不等接口） */
+export function registrationScript(): string {
+  return `<script id="bm-register" type="application/json">${JSON.stringify({ mode: effectiveRegistrationMode() })}</script>`;
+}
 
 export const REGISTER_REASON_MAX_LENGTH = 500;
 export const REGISTER_REASON_MAX_LINKS = 2;

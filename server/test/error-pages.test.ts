@@ -109,6 +109,8 @@ test("页面外壳里备好了脚本加载失败的兜底：模板、无脚本�
   assert.match(login, /<head>[\s\S]*<noscript><style>[\s\S]*<\/style><\/noscript>\s*<\/head>/, "样式放在 head 的 noscript 里");
   assert.match(login, /<body>[\s\S]*<noscript><div class="ep-page">[\s\S]*需要开启 JavaScript/);
   assert.doesNotMatch(login, /<noscript><main>/);
+  // 注册方式写进页面，登录页与首页首屏就显示对应的入口文字
+  assert.match(login, /<script id="bm-register" type="application\/json">\{"mode":"invite"\}<\/script>\s*<script id="bm-site"/);
 });
 
 test("异常出口：浏览器页面请求返回 500 错误页（带错误编号，不泄漏异常内容）；接口、脚本请求仍返回 JSON；4xx 异常保留原状态码", async () => {

@@ -18,6 +18,7 @@ import { installationRouter, entrySettingsRouter } from "./routes/installation.t
 import { newCspNonce, pageCsp, withNonce } from "./http/csp.ts";
 import { turnstileConfigured } from "./security/turnstile.ts";
 import { publicSiteInfo, renderSpaPage, robotsTxt, sitemapXml } from "./seo/page.ts";
+import { registrationScript } from "./security/registration.ts";
 import { sendErrorPage, wantsHtml } from "./http/errorPage.ts";
 import { isKnownPublicPath } from "../../shared/publicRoutes.ts";
 
@@ -136,7 +137,8 @@ export function createApp(options: AppOptions = {}): express.Express {
       response.setHeader("cache-control", "no-cache, must-revalidate");
       const nonce = newCspNonce();
       response.setHeader("content-security-policy", pageCsp(nonce, { turnstile: turnstileConfigured() }));
-      const page = renderSpaPage(readFileSync(join(webDist, "index.html"), "utf8"), request, response);
+      const page = renderSpaPage(readFileSync(join(webDist, "index.html"), "utf8"), request, response)
+        .replace('<script id="bm-site"', `${registrationScript()}\n    <script id="bm-site"`);
       if (!isKnownPublicPath(request.path)) response.status(404);
       response.type("html").send(withNonce(page, nonce));
     });

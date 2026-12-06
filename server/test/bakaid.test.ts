@@ -90,7 +90,7 @@ setFetcher(async (input, init) => {
           sub: entry.user.sub, iat: now, exp: now + 600, auth_time: entry.authTime, nonce: provider.tamper === "nonce" ? "other" : entry.nonce }) });
     }
     case "/oauth/userinfo": {
-      const user = lastSub === MARS.sub ? MARS : LUNA;
+      const user = lastUser.sub === lastSub ? lastUser : lastSub === MARS.sub ? MARS : LUNA;
       return json(200, { sub: user.sub, preferred_username: user.username, name: user.name });
     }
     case "/oauth/revoke": {
@@ -102,6 +102,7 @@ setFetcher(async (input, init) => {
   return json(404, { error: "not_found" });
 });
 let lastSub = LUNA.sub;
+let lastUser: User = LUNA;
 
 const app = createApp({ bootstrapAdmin: true, log: () => undefined });
 test.afterEach(() => { db.exec("delete from security_budgets"); provider.tamper = ""; });
@@ -120,6 +121,7 @@ const adminCall = (method: "get" | "put" | "post" | "delete", path: string) => a
 async function roundTrip(agent: ReturnType<typeof request.agent>, startUrl: string | Promise<string>, user: User,
   options: { tamperQuery?: Record<string, string>; authAgo?: number } = {}) {
   lastSub = user.sub;
+  lastUser = user;
   const authorize = await startUrl;
   const { code, state } = consent(authorize, user, options.authAgo);
   const query = new URLSearchParams({ code, state, iss: ISSUER, ...options.tamperQuery });
@@ -348,8 +350,63 @@ test("后台解除某个邮箱的关联；删除邮箱时关联一并清理", as
   assert.equal(db.prepare("select count(*) as n from bakaid_links where mailbox = 'luna@example.test'").get()!.n, 0);
 });
 
+test("注册模式「仅 Baka ID」：先在 Baka ID 验证，再填账号名与密码；邮箱自动连接，注册后直接登录；同一个 Baka ID 只开通一个邮箱", async () => {
+  const NOVA: User = { sub: "n0v4n0v4n0v4n0v4n0v4n0v4", username: "nova", name: "Nova" };
+  const security = (body: Record<string, unknown>) => admin.patch("/api/admin/security").set("x-csrf-token", adminCsrf).send(body);
+  const register = (agent: ReturnType<typeof request.agent>, body: Record<string, unknown>) =>
+    agent.post("/api/auth/register").set("origin", "https://mail.example.test").send(body);
+  assert.equal((await request(app).get("/api/auth/registration").set("origin", "https://mail.example.test")).body.data.mode, "invite");
+  assert.equal((await request(app).get("/api/bakaid/register")).headers.location, "/register?bakaid=register-off");
+  assert.equal((await security({ registrationMode: "other" })).status, 400);
+  assert.equal((await security({ registrationMode: "bakaid", registerMaxPerHour: 20 })).status, 200);
+  assert.equal((await adminCall("get", "/api/admin/security")).body.data.registrationMode, "bakaid");
+  assert.equal((await request(app).get("/api/auth/registration").set("origin", "https://mail.example.test")).body.data.mode, "bakaid");
+
+  // 没有经过 Baka ID 验证：不能注册（邀请码也不行）
+  const stranger = request.agent(app);
+  const refused = await register(stranger, { inviteCode: "anything", account: "nova", password: "Nova-Mailbox-88-Comet", confirmPassword: "Nova-Mailbox-88-Comet" });
+  assert.equal(refused.status, 403);
+  assert.equal(refused.body.code, "bakaid_required");
+
+  const browser = request.agent(app);
+  const start = await browser.get("/api/bakaid/register");
+  assert.equal(start.status, 302);
+  const verified = await roundTrip(browser, String(start.headers.location), NOVA);
+  assert.equal(verified.location, "/register?bakaid=verified");
+  assert.equal((await browser.get("/api/bakaid/pending")).body.data.pending.username, "nova");
+  assert.equal((await register(browser, { account: "nova", password: "short", confirmPassword: "short" })).status, 400);
+  assert.equal(db.prepare("select count(*) as n from bakaid_links where sub = ?").get(NOVA.sub)!.n, 0);
+
+  mailPasswords.set("nova@example.test", "Nova-Mailbox-88-Comet");
+  const created = await register(browser, { account: "nova", password: "Nova-Mailbox-88-Comet", confirmPassword: "Nova-Mailbox-88-Comet" });
+  assert.equal(created.status, 200, JSON.stringify(created.body));
+  assert.deepEqual(created.body.data, { mailbox: "nova@example.test", created: true, bakaid: true, signedIn: true });
+  assert.equal((await browser.get("/api/auth/me")).body.data.mailbox, "nova@example.test");
+  assert.equal((await browser.get("/api/bakaid/pending")).body.data.pending, null);
+  const row = db.prepare("select mailbox, username, password_sealed from bakaid_links where kind = 'mailbox' and sub = ?").get(NOVA.sub) as { mailbox: string; username: string; password_sealed: string };
+  assert.equal(row.mailbox, "nova@example.test");
+  assert.equal(row.username, "nova");
+  assert.doesNotMatch(row.password_sealed, /Nova-Mailbox/);
+  assert.match(JSON.stringify(db.prepare("select summary from audit_logs where action = 'mailbox.create' order by id desc limit 1").get()), /通过 Baka ID 注册（@nova）/);
+
+  // 同一个 Baka ID 再走注册：直接登录已有的邮箱，不会再开一个
+  const again = request.agent(app);
+  const second = await roundTrip(again, String((await again.get("/api/bakaid/register")).headers.location), NOVA);
+  assert.equal(second.location, "/mail");
+  assert.equal((await again.get("/api/auth/me")).body.data.mailbox, "nova@example.test");
+  assert.equal((await register(again, { account: "nova2", password: "Nova-Mailbox-88-Comet", confirmPassword: "Nova-Mailbox-88-Comet" })).body.code, "bakaid_required");
+});
+
 test("停用后：按钮消失，开始与回调都回到登录页", async () => {
   await adminCall("put", "/api/admin/bakaid").send({ enabled: false });
   assert.deepEqual((await request(app).get("/api/bakaid/config")).body.data, { login: false, adminLogin: false });
   assert.equal((await request(app).get("/api/bakaid/start")).headers.location, "/login?bakaid=off");
+  // 选了仅 Baka ID、Baka ID 又停用：注册实际关闭；停用期间不能再改成仅 Baka ID
+  assert.equal((await request(app).get("/api/auth/registration").set("origin", "https://mail.example.test")).body.data.mode, "closed");
+  assert.equal((await request(app).get("/api/bakaid/register")).headers.location, "/register?bakaid=register-off");
+  const security = (body: Record<string, unknown>) => admin.patch("/api/admin/security").set("x-csrf-token", adminCsrf).send(body);
+  assert.equal((await security({ registrationMode: "invite" })).status, 200);
+  const blocked = await security({ registrationMode: "bakaid" });
+  assert.equal(blocked.status, 409);
+  assert.match(blocked.body.error, /Baka ID 登录还没有开启/);
 });

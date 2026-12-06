@@ -119,8 +119,8 @@ test('全入口不再允许无理由persistent；保留发送锁、人工确认�
   const inventory = spawnSync(process.execPath, [fileURLToPath(new URL('../../scripts/inventory-notification-display.mjs', import.meta.url)), '--summary'], { encoding: 'utf8' });
   assert.equal(inventory.status, 0, inventory.stderr);
   const sites = JSON.parse(inventory.stdout);
-  // v0.14.0 加入 Baka ID 登录后：30 个文件、141 处（新增的都是普通提示，没有常驻）
-  assert.equal(sites.files.length, 30); assert.equal(sites.total, 141); assert.deepEqual(sites.persistent, []);
+  // v0.15.0 注册页加入「仅 Baka ID」、登录页与后台登录页的 Baka ID 结果改用胶囊通知后：30 个文件、148 处（都是普通提示，没有常驻）
+  assert.equal(sites.files.length, 30); assert.equal(sites.total, 148); assert.deepEqual(sites.persistent, []);
   assert.equal(sites.manualExceptions.length, 1);
   assert.equal(sites.manualExceptions[0].file, 'web/src/components/mail/ComposeDialog.vue');
   assert.equal(sites.manualExceptions[0].manualReason, 'delivery-unconfirmed');

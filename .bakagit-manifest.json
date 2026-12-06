@@ -23,7 +23,7 @@
     },
     "CHANGELOG.md": {
       "source": "CHANGELOG.md",
-      "sha256": "57dff33b0f4886a348ff4be6c2787a89a28773a4681a7894d41666f25c64a6ac",
+      "sha256": "d72f266fb9afdc35414a7be6bb7c788f6ef083f84751a5e5b3f18c13815fddaa",
       "executable": false
     },
     "deploy/bakamail.env.example": {
@@ -88,12 +88,12 @@
     },
     "package-lock.json": {
       "source": "package-lock.json",
-      "sha256": "f5eec7d26404746dc9faf4af5a6f79c10d17b85790a1398acd7d0dcc834fb1ec",
+      "sha256": "e5db093759ddc821130bbb8c282a360484d75d04a11af30cd1d49860738c1c2d",
       "executable": false
     },
     "package.json": {
       "source": "package.json",
-      "sha256": "6085bd881cc9b5071f3ca25902c6cc8b40cab4854fa1c365803efb1ef78d52a9",
+      "sha256": "451c78bc274883c2410c8fe46bec67a41f9bde0a36491189602bd9132a98c0d7",
       "executable": false
     },
     "README.en.md": {
@@ -108,7 +108,7 @@
     },
     "README.md": {
       "source": "docs/github/README.md",
-      "sha256": "b5274799e7073f795b07870811eda30c4f61e39ece805758d2b06e03dc235c7a",
+      "sha256": "0cc9ccd3964ff04a61c0d848be8c9d5135a123463ae0500b9d2d9de230d8ab40",
       "executable": false
     },
     "scripts/build-error-pages.mjs": {
@@ -183,7 +183,7 @@
     },
     "server/package.json": {
       "source": "server/package.json",
-      "sha256": "450448daa20800b33d8c8171a870e2bf1cadb2ee434865bd5007b5afa13476d6",
+      "sha256": "0a37382f78dd66a4c3eddf7ccdd21a4b37976795b56455ae487642a1c2e87737",
       "executable": false
     },
     "server/src/admin/accountCleanup.ts": {
@@ -253,7 +253,7 @@
     },
     "server/src/app.ts": {
       "source": "server/src/app.ts",
-      "sha256": "a0f385611adecbf580207b32d36f8da142fb5aa20e7e27a23e92d0e22f00fc85",
+      "sha256": "ae2ff29f909eb3ba9dddd323752c4eb0cc71f818725d58ed4608472a1799bc4c",
       "executable": false
     },
     "server/src/bakaid/mailbox.ts": {
@@ -273,7 +273,7 @@
     },
     "server/src/bakaid/store.ts": {
       "source": "server/src/bakaid/store.ts",
-      "sha256": "9ce7ee775b1c4cdbde50772e0e2774fa1d68fbb796dddff69a53d93ef16d62fb",
+      "sha256": "ba730525048b00911dfe53248b39aaa6b7cc31a7117a88f37853922ffd3480ff",
       "executable": false
     },
     "server/src/config.ts": {
@@ -283,7 +283,7 @@
     },
     "server/src/db.ts": {
       "source": "server/src/db.ts",
-      "sha256": "e9205d31eb795d34662f55db7bafdbfb142a59b0abd9128567430065cc46d2d4",
+      "sha256": "5ed40b6a0627d7213c76574c8b0229d0e7fd3b9da070a09dc5e6e84991da8be2",
       "executable": false
     },
     "server/src/http/auth.ts": {
@@ -358,7 +358,7 @@
     },
     "server/src/routes/admin.ts": {
       "source": "server/src/routes/admin.ts",
-      "sha256": "6235134d04c00b7adcbf1d3a512ac03811918a7fc0076146b6f636d9c292a124",
+      "sha256": "4fb48d0f478568173d6b34f7a42b6ad6b790136ca870fac958af22588c16f9fb",
       "executable": false
     },
     "server/src/routes/appearance.ts": {
@@ -368,12 +368,12 @@
     },
     "server/src/routes/auth.ts": {
       "source": "server/src/routes/auth.ts",
-      "sha256": "3423d6fab9f12b5e977580678d49cfa63154386415e64bf4f8a08b79ebad10b1",
+      "sha256": "d8594361cf1a1932c0c3d1ad70089bc0de9d6a5cb850f981d8419689939ffc30",
       "executable": false
     },
     "server/src/routes/bakaid.ts": {
       "source": "server/src/routes/bakaid.ts",
-      "sha256": "e6df55f006b59b7805aaddb21cdf4a671e1696441680596482113e1441eeba4b",
+      "sha256": "f253ebe69953eef4220c9bd7c016e9d23a25b9c625b2c15bd1c77686301d936a",
       "executable": false
     },
     "server/src/routes/bakaidAdmin.ts": {
@@ -453,7 +453,7 @@
     },
     "server/src/security/registration.ts": {
       "source": "server/src/security/registration.ts",
-      "sha256": "92d1d5b45e474e7dbf461c275bda628e0f09a6844b8348593e3dd5ab4856f0e6",
+      "sha256": "e9105969084609e14a9bbb87996e553d45743d736b9ae60b83132824848526bb",
       "executable": false
     },
     "server/src/security/retention.ts": {
@@ -523,7 +523,7 @@
     },
     "server/test/bakaid.test.ts": {
       "source": "server/test/bakaid.test.ts",
-      "sha256": "0e9c4f2acdf9f3a202a708ada42e33d7e63506b7c9e0977b66000ef6fad85937",
+      "sha256": "3b75bb4bfa7eab1f87260b6c51e1eec23247928b42a6a579f02f90b421d3f777",
       "executable": false
     },
     "server/test/certificateCheck.test.ts": {
@@ -543,7 +543,7 @@
     },
     "server/test/error-pages.test.ts": {
       "source": "server/test/error-pages.test.ts",
-      "sha256": "7d31bd91fea59f2e1968b3e474d4d323c510b3454fd431d39ee99c677df43959",
+      "sha256": "d784bb77375f8be1a5818ed3aa6a7f0eea4ba8285fbaa1dd8470765e1722f1fc",
       "executable": false
     },
     "server/test/fixtures/fake-maddy-broken.sh": {
@@ -693,7 +693,7 @@
     },
     "web/package.json": {
       "source": "web/package.json",
-      "sha256": "1be08ae812c8cfd50ff57e50e17c15e7915f69de597e50d65b274ea035f6f326",
+      "sha256": "31ddbafcc30fd1d775a39244168ac9eb3873461b20e113090c797815d99cbff2",
       "executable": false
     },
     "web/public/apple-touch-icon.png": {
@@ -783,7 +783,7 @@
     },
     "web/src/api/bakaid.ts": {
       "source": "web/src/api/bakaid.ts",
-      "sha256": "198506a8a7636fba42d20d929c9015acc6a24e2355b0e6a36e6e1dc9dffefcbb",
+      "sha256": "5825b51d33c478c1e4129e5443f9de9e02a1afae320a0f3f3b807998d3598dda",
       "executable": false
     },
     "web/src/api/client.ts": {
@@ -1186,6 +1186,11 @@
       "sha256": "adf8f27dc85b1cff7e717c05e249c86771d5a72dcb6f66ddb13060f623a7bc45",
       "executable": false
     },
+    "web/src/registration.ts": {
+      "source": "web/src/registration.ts",
+      "sha256": "248956aa9e60e6a3fbb20773bb4ce6e6467b25e82d8dfc023f8cc479097dc981",
+      "executable": false
+    },
     "web/src/router.ts": {
       "source": "web/src/router.ts",
       "sha256": "fd4fbf0e3e482fcc6c2933c9f57ce42d6f85a5ec8ce61eeb5f9e921c90f71ce0",
@@ -1283,7 +1288,7 @@
     },
     "web/src/styles/login.css": {
       "source": "web/src/styles/login.css",
-      "sha256": "41e927845b6e259e84467b1aae9d31e36020cc0257de94dd3f8e7761012dcdec",
+      "sha256": "baa11264b36cddf3b0487cf7e56e1193e575aeec858d76db0d472fbfeb130b70",
       "executable": false
     },
     "web/src/styles/mail-pages.css": {
@@ -1353,7 +1358,7 @@
     },
     "web/src/views/admin/AdminLoginView.vue": {
       "source": "web/src/views/admin/AdminLoginView.vue",
-      "sha256": "5831b67b6aaeade32f2bb130df7f21152468ce0eae57f95a2c67036cacdf2a84",
+      "sha256": "307ae1224b4172bab59b9d8f94763d7495398d47d2203bf368c4ad9ba3f250e9",
       "executable": false
     },
     "web/src/views/admin/AdminShell.vue": {
@@ -1393,7 +1398,7 @@
     },
     "web/src/views/admin/SecurityView.vue": {
       "source": "web/src/views/admin/SecurityView.vue",
-      "sha256": "556f38dcbab8dcb5d5e253c663199d37d6e8cc642752ab9a0fc58792f7926eaa",
+      "sha256": "deb3a5fa1005a4cf54e24149c85b4633e18a9a915633cfe594bcac1d5fcc4677",
       "executable": false
     },
     "web/src/views/admin/SeoView.vue": {
@@ -1418,12 +1423,12 @@
     },
     "web/src/views/IntroView.vue": {
       "source": "web/src/views/IntroView.vue",
-      "sha256": "8d320a126f971337828973ba06fe1913fb7a493d206782ecf6eb1bf53980d4b3",
+      "sha256": "60962e0f5e3a3f23fe4b0e61dd2a00c00621121a0d10f7453505de541a16373b",
       "executable": false
     },
     "web/src/views/LoginView.vue": {
       "source": "web/src/views/LoginView.vue",
-      "sha256": "1d9a5927eebe6682e17ded80df17aa8c0eb104b5cb2b9eab5f63c2bebed2e6ee",
+      "sha256": "6ada199af90a01c825ecf6e69f837e78ab96afd2b585711c81fa12f5e01d7322",
       "executable": false
     },
     "web/src/views/MailView.vue": {
@@ -1443,7 +1448,7 @@
     },
     "web/src/views/RegisterView.vue": {
       "source": "web/src/views/RegisterView.vue",
-      "sha256": "f0ba4506793ff92e9a18fcc155b8b754a368d626d3c1a934a162714cd5349f65",
+      "sha256": "c4c7b9593cfeac6cd768c1490f130fb76ae18d89a71175abe4c945b6abc4234e",
       "executable": false
     },
     "web/src/views/SearchView.vue": {
@@ -1783,7 +1788,7 @@
     },
     "web/test/notification-display-entry-phase5.test.ts": {
       "source": "web/test/notification-display-entry-phase5.test.ts",
-      "sha256": "4ca98e41e93ad968d571adee9824ee23b92e1095daddd684d05158a20b2754ce",
+      "sha256": "9bd41bc3eafb2b2b819baa5276089122834b1cd26525bc2cc7758278dd6303c3",
       "executable": false
     },
     "web/test/notification-display-gap-phase3.test.ts": {

@@ -17,6 +17,9 @@ export function bakaIdStartUrl(redirect = ""): string {
   return `/api/bakaid/start${text ? `?${text}` : ""}`;
 }
 
+/** 注册方式为「仅 Baka ID」时，注册页的按钮：先到 Baka ID 验证身份，回到注册页填账号名与密码 */
+export const BAKAID_REGISTER_URL = "/api/bakaid/register";
+
 export const loadBakaIdPending = (): Promise<{ pending: BakaIdPending | null }> => api("/api/bakaid/pending", { quiet: true });
 export const clearBakaIdPending = (): Promise<{ cleared: boolean }> => api("/api/bakaid/pending", { method: "DELETE" });
 
@@ -59,6 +62,9 @@ export const clearBakaIdSettings = (): Promise<BakaIdSettings> => api("/api/admi
 export const unlinkAccountBakaId = (account: string): Promise<{ account: string; unlinked: boolean }> =>
   api("/api/admin/accounts/bakaid/unlink", { method: "POST", body: { account, confirm: true } });
 
+/** 结果说明用胶囊通知弹出时的语气 */
+export const BAKAID_TOAST_TONE = { good: "success", info: "info", bad: "error" } as const;
+
 /** 回到本站时地址里带的结果（?bakaid=…）对应的说明 */
 export const BAKAID_RESULTS: Record<string, { tone: "good" | "info" | "bad"; text: string }> = {
   linked: { tone: "good", text: "已连接 Baka ID" },
@@ -72,4 +78,6 @@ export const BAKAID_RESULTS: Record<string, { tone: "good" | "info" | "bad"; tex
   unlinked: { tone: "info", text: "这个 Baka ID 还没有连接邮箱。先用邮箱密码登录，再到设置里连接" },
   stale: { tone: "info", text: "邮箱密码最近改过。请用新密码登录一次，之后可以继续用 Baka ID 登录" },
   reauth: { tone: "info", text: "为了安全，请在 Baka ID 重新确认身份后再试" },
+  verified: { tone: "bad", text: "Baka ID 验证已过期，请重新验证" },
+  "register-off": { tone: "bad", text: "现在不能用 Baka ID 开通邮箱，请稍后再试或联系管理员" },
 };

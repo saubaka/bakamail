@@ -1,6 +1,6 @@
 import { Router, type Request, type Response } from "express";
 import { config } from "../config.ts";
-import { db, getSetting, getIntSetting } from "../db.ts";
+import { db, getIntSetting } from "../db.ts";
 import {
   appendCookie,
   clearCookie,
@@ -28,9 +28,11 @@ import { dropSession, dropSessionsForMailbox, liveSessionCount, putSession } fro
 import { changeMailboxPassword, createMailbox, listAccounts, listCredentials, maddyRunnerReady } from "../mail/accounts.ts";
 import { checkInvite, consumeInvite, releaseInviteClaim, completeInviteClaim, retainInviteClaim } from "../admin/invites.ts";
 import { passwordProblem } from "../security/passwords.ts";
-import { registrationReasonProblem, reserveRegistrationAttempt } from "../security/registration.ts";
+import { effectiveRegistrationMode, registrationReasonProblem, reserveRegistrationAttempt } from "../security/registration.ts";
 import { isMailServiceFailure } from "../mail/authFailure.ts";
-import { afterPasswordLogin } from "../bakaid/mailbox.ts";
+import { afterPasswordLogin, clearPendingCookie, pendingToken } from "../bakaid/mailbox.ts";
+import { dropPending, linkMailbox, mailboxLinkBySub, readPending, type Identity } from "../bakaid/store.ts";
+import { activeBakaId } from "../bakaid/settings.ts";
 
 export const authRouter = Router();
 
@@ -214,6 +216,14 @@ type RegisterBody = {
   reason?: string;
 };
 
+/** 当前的注册方式（登录页、首页、注册页据此显示对应的入口） */
+authRouter.get("/registration", (_request, response) => {
+  ok(response, { mode: effectiveRegistrationMode(), domain: config.mail.domain });
+});
+
+const registrationClosed = (response: Response) => sendJson(response, 403, { ok: false, code: "registration_closed", data: null,
+  error: "管理员已关闭注册，请稍后再试或联系管理员" });
+
 authRouter.post("/register", anonymousRequestBudget("register"), async (request, response) => {
   const body = await readJson<RegisterBody>(request);
   const address = clientAddress(
@@ -229,10 +239,10 @@ authRouter.post("/register", anonymousRequestBudget("register"), async (request,
     fail(response, 403, "该来源已被禁止注册，请联系管理员");
     return;
   }
-  if (getSetting("registration_mode", "invite") !== "invite") {
+  const mode = effectiveRegistrationMode();
+  if (mode === "closed") {
     recordLoginAttempt("register", identity, requestedAccount, false, "registration-closed");
-    sendJson(response, 403, { ok: false, code: "registration_closed", data: null,
-      error: "管理员已关闭注册，请稍后再试或联系管理员" });
+    registrationClosed(response);
     return;
   }
   const reservation = reserveRegistrationAttempt(identity, requestedAccount);
@@ -253,41 +263,65 @@ authRouter.post("/register", anonymousRequestBudget("register"), async (request,
     fail(response, 400, "请求被拒绝");
     return;
   }
-  const reasonProblem = registrationReasonProblem(body.reason);
-  if (reasonProblem) {
-    attemptReason = "reason-invalid";
-    sendJson(response, 400, { ok: false, code: "invalid_registration_reason",
-      data: { fieldErrors: { reason: reasonProblem } }, error: reasonProblem });
-    return;
-  }
-  if (!consumeFormToken("register", String(body.formToken ?? ""), humanIdentity, config.security.minFormSeconds)) {
-    attemptReason = "form-token";
-    fail(response, 400, "表单已失效或提交过快，请换一张验证码后重新填写");
-    return;
-  }
-  const registerHuman = await checkPublicHuman(
-    "register",
-    "mail-register",
-    humanIdentity,
-    String(body.humanNonce ?? ""),
-    String(body.humanAnswer ?? ""),
-    fingerprint("auth-source", address),
-    address,
-  );
-  if (registerHuman !== "ok") {
-    attemptReason = registerHuman === "unavailable" ? "human-unavailable" : "human";
-    if (registerHuman === "unavailable") fail(response, 503, "人机验证服务暂时不可用，请稍后再试");
-    else fail(response, 400, "人机校验未通过");
-    return;
-  }
 
-  const inviteCode = String(body.inviteCode ?? "");
-  enforceBudget("invite-guess", identity);
-  const invite = checkInvite(inviteCode, requestedAccount);
-  if (!invite.ok) {
-    attemptReason = "invite";
-    fail(response, 400, "邀请码无效或无法用于此申请");
-    return;
+  // 仅 Baka ID：身份来自刚才在 Baka ID 的验证（这个浏览器里的待连接身份），不用邀请码与验证码
+  let pending: (Identity & { expiresMs: number }) | null = null;
+  const pendingFor = () => {
+    const found = readPending(pendingToken(request));
+    const active = activeBakaId();
+    return found && active && found.issuer === active.issuer ? found : null;
+  };
+  let invite: Extract<ReturnType<typeof checkInvite>, { ok: true }> | null = null;
+  if (mode === "bakaid") {
+    pending = pendingFor();
+    if (!pending) {
+      attemptReason = "bakaid-required";
+      sendJson(response, 403, { ok: false, code: "bakaid_required", data: null, error: "请先用 Baka ID 验证身份（验证后 30 分钟内有效）" });
+      return;
+    }
+    if (mailboxLinkBySub(pending.issuer, pending.sub)) {
+      attemptReason = "bakaid-taken";
+      sendJson(response, 409, { ok: false, code: "bakaid_taken", data: null, error: "这个 Baka ID 已经有邮箱了，请直接用 Baka ID 登录" });
+      return;
+    }
+  } else {
+    const reasonProblem = registrationReasonProblem(body.reason);
+    if (reasonProblem) {
+      attemptReason = "reason-invalid";
+      sendJson(response, 400, { ok: false, code: "invalid_registration_reason",
+        data: { fieldErrors: { reason: reasonProblem } }, error: reasonProblem });
+      return;
+    }
+    if (!consumeFormToken("register", String(body.formToken ?? ""), humanIdentity, config.security.minFormSeconds)) {
+      attemptReason = "form-token";
+      fail(response, 400, "表单已失效或提交过快，请换一张验证码后重新填写");
+      return;
+    }
+    const registerHuman = await checkPublicHuman(
+      "register",
+      "mail-register",
+      humanIdentity,
+      String(body.humanNonce ?? ""),
+      String(body.humanAnswer ?? ""),
+      fingerprint("auth-source", address),
+      address,
+    );
+    if (registerHuman !== "ok") {
+      attemptReason = registerHuman === "unavailable" ? "human-unavailable" : "human";
+      if (registerHuman === "unavailable") fail(response, 503, "人机验证服务暂时不可用，请稍后再试");
+      else fail(response, 400, "人机校验未通过");
+      return;
+    }
+
+    const inviteCode = String(body.inviteCode ?? "");
+    enforceBudget("invite-guess", identity);
+    const checked = checkInvite(inviteCode, requestedAccount);
+    if (!checked.ok) {
+      attemptReason = "invite";
+      fail(response, 400, "邀请码无效或无法用于此申请");
+      return;
+    }
+    invite = checked;
   }
   if (!isValidLocalAccount(requestedAccount, config.mail.domain)) {
     attemptReason = "account-format";
@@ -331,13 +365,49 @@ authRouter.post("/register", anonymousRequestBudget("register"), async (request,
     fail(response, 409, "该邮箱地址不可注册，请使用其他账号名");
     return;
   }
-  if (getSetting("registration_mode", "invite") !== "invite") {
+  if (effectiveRegistrationMode() !== mode) {
     attemptReason = "registration-closed";
-    sendJson(response, 403, { ok: false, code: "registration_closed", data: null,
-      error: "管理员已关闭注册，请稍后再试或联系管理员" });
+    registrationClosed(response);
     return;
   }
-  const claimedAt = consumeInvite(invite.invite.id, requestedAccount);
+
+  if (mode === "bakaid") {
+    // 建号前再核对一次：身份仍有效、这个 Baka ID 还没有邮箱
+    pending = pendingFor();
+    if (!pending || mailboxLinkBySub(pending.issuer, pending.sub)) {
+      attemptReason = pending ? "bakaid-taken" : "bakaid-required";
+      sendJson(response, pending ? 409 : 403, { ok: false, code: pending ? "bakaid_taken" : "bakaid_required", data: null,
+        error: pending ? "这个 Baka ID 已经有邮箱了，请直接用 Baka ID 登录" : "请先用 Baka ID 验证身份（验证后 30 分钟内有效）" });
+      return;
+    }
+    try {
+      await createMailbox(requestedAccount, password);
+    } catch {
+      attemptReason = "provision";
+      recordAudit({ actorType: "bakaid", actor: requestedAccount, action: "mailbox.create-failed",
+        targetType: "mailbox", targetId: requestedAccount, summary: "mailbox_create_failed; via=bakaid",
+        requestId: requestId(request), identityHash: identity });
+      sendJson(response, 502, { ok: false, code: "mailbox_create_failed", data: null, error: "邮局建号失败，请稍后重试" });
+      return;
+    }
+    const linked = linkMailbox(requestedAccount, pending, password) === "linked";
+    dropPending(pendingToken(request));
+    clearPendingCookie(response);
+    attemptReason = "created";
+    recordAudit({ actorType: "bakaid", actor: requestedAccount, action: "mailbox.create", targetType: "mailbox", targetId: requestedAccount,
+      summary: `通过 Baka ID 注册${pending.username ? `（@${pending.username}）` : ""}${linked ? "" : "；连接没有完成"}`,
+      requestId: requestId(request), identityHash: identity });
+    // 注册完直接进邮箱；登录不上（邮局刚建号还没就绪等）时回登录页，用 Baka ID 或密码再登录
+    let signedIn = false;
+    try {
+      signedIn = await openMailboxSession(request, response, requestedAccount, password, fingerprint("mail-login", address),
+        `通过 Baka ID 注册后登录${pending.username ? `（@${pending.username}）` : ""}`) === "ok";
+    } catch { signedIn = false; }
+    ok(response, { mailbox: requestedAccount, created: true, bakaid: linked, signedIn });
+    return;
+  }
+
+  const claimedAt = consumeInvite(invite!.invite.id, requestedAccount);
   if (!claimedAt) {
     attemptReason = "invite-claimed";
     fail(response, 409, "邀请码正在使用或已失效，请联系管理员");
@@ -351,11 +421,11 @@ authRouter.post("/register", anonymousRequestBudget("register"), async (request,
     try {
       const [credentials, accounts] = await Promise.all([listCredentials(), listAccounts()]);
       if (!credentials.includes(requestedAccount) && !accounts.includes(requestedAccount)) {
-        released = releaseInviteClaim(invite.invite.id, requestedAccount, claimedAt);
+        released = releaseInviteClaim(invite!.invite.id, requestedAccount, claimedAt);
       }
     } catch { }
     if (!released) {
-      try { retainInviteClaim(invite.invite.id, requestedAccount, claimedAt); } catch { }
+      try { retainInviteClaim(invite!.invite.id, requestedAccount, claimedAt); } catch { }
     }
     const code = released ? "mailbox_create_failed" : "mailbox_create_unconfirmed";
     recordAudit({ actorType: "invite", actor: requestedAccount, action: "mailbox.create-failed",
@@ -369,7 +439,7 @@ authRouter.post("/register", anonymousRequestBudget("register"), async (request,
   }
 
   try {
-    if (!completeInviteClaim(invite.invite.id, requestedAccount, claimedAt)) throw Error('Invite completion unconfirmed');
+    if (!completeInviteClaim(invite!.invite.id, requestedAccount, claimedAt)) throw Error('Invite completion unconfirmed');
   } catch {
     attemptReason = 'invite-completion-unconfirmed';
     recordAudit({ actorType: 'invite', actor: requestedAccount, action: 'mailbox.create-unconfirmed',
@@ -387,7 +457,7 @@ authRouter.post("/register", anonymousRequestBudget("register"), async (request,
     action: "mailbox.create",
     targetType: "mailbox",
     targetId: requestedAccount,
-    summary: `通过邀请码注册（${invite.invite.code_hint}…）`,
+    summary: `通过邀请码注册（${invite!.invite.code_hint}…）`,
     requestId: requestId(request),
     identityHash: identity,
   });

@@ -70,6 +70,7 @@ import {
 } from "../mail/accounts.ts";
 import { dropSessionsForMailbox } from "../mail/registry.ts";
 import { listMailboxLinks, markMailboxPasswordStale } from "../bakaid/store.ts";
+import { activeBakaId } from "../bakaid/settings.ts";
 import { bakaidAdminAuthRouter, bakaidAdminRouter } from "./bakaidAdmin.ts";
 import { beginAdminSession } from "../admin/sessionStart.ts";
 import { revokeMailSessionsFor } from "../http/session.ts";
@@ -77,7 +78,7 @@ import { isManageableLocalAccount, isValidLocalAccount, normalizeMailboxAccount 
 
 const unmanageableAccount = () => `这个地址不是本站邮件域名 @${config.mail.domain} 下的邮箱，后台不能直接管理`;
 import { passwordProblem } from "../security/passwords.ts";
-import { registrationLimits } from "../security/registration.ts";
+import { REGISTRATION_MODES, registrationLimits, registrationMode } from "../security/registration.ts";
 import { admitLogin, rejectLoginBusy } from "../security/loginGuard.ts";
 import { humanVerificationRouter } from "./humanVerification.ts";
 import { seoRouter } from "./seo.ts";
@@ -742,7 +743,8 @@ adminRouter.get("/security", requirePermission("system.audit.read"), (_request, 
       "global_failure_alert",
       config.security.globalFailureAlert,
     ),
-    registrationMode: getSetting("registration_mode", "invite"),
+    registrationMode: registrationMode(),
+    bakaidAvailable: Boolean(activeBakaId()),
     recentRegisterAttempts: globalAttemptCount("register", 60 * 60 * 1000),
     recentDailyRegisterAttempts: globalAttemptCount("register", 24 * 60 * 60 * 1000),
   });
@@ -775,8 +777,12 @@ adminRouter.patch(
         return;
       }
     }
-    if ("registrationMode" in body && body.registrationMode !== "closed" && body.registrationMode !== "invite") {
-      fail(response, 400, "注册模式必须为 invite 或 closed");
+    if ("registrationMode" in body && !(REGISTRATION_MODES as readonly unknown[]).includes(body.registrationMode)) {
+      fail(response, 400, "注册模式必须为 invite、bakaid 或 closed");
+      return;
+    }
+    if (body.registrationMode === "bakaid" && registrationMode() !== "bakaid" && !activeBakaId()) {
+      fail(response, 409, "Baka ID 登录还没有开启：先在「Baka ID 登录」里检查连接并启用，再选仅 Baka ID");
       return;
     }
     db.exec("begin immediate");
@@ -926,7 +932,7 @@ adminRouter.get(
       settings: {
         siteName: getSetting("site_name", "BakaMail"),
         announcement: getSetting("announcement", ""),
-        registrationMode: getSetting("registration_mode", "invite"),
+        registrationMode: registrationMode(),
         welcomeMail: getSetting("welcome_mail", "off"),
       },
       domain: config.mail.domain,

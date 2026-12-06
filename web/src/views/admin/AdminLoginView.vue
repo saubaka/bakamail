@@ -8,7 +8,6 @@
           <h1 id="admin-login-title">登录后台</h1>
           <p>{{ step === "totp" ? (viaBakaId ? "Baka ID 已确认身份，请再输入验证器应用里的 6 位数字。" : "密码已通过，请再输入验证器应用里的 6 位数字。") : "请使用管理员账号登录。" }}</p>
         </header>
-        <p v-if="bakaidNote" class="login-bakaid-note" :class="`is-${bakaidNote.tone}`" role="status">{{ bakaidNote.text }}</p>
         <form class="form-grid auth-form login-form" novalidate @submit.prevent="submit">
           <template v-if="step === 'password'">
             <label class="field field--wide">
@@ -63,12 +62,12 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import HumanCheck from "../../components/HumanCheck.vue";
 import PasswordField from "../../components/PasswordField.vue";
-import { ApiError, api, setCsrfToken } from "../../api";
+import { ApiError, api, setCsrfToken, toast } from "../../api";
 import { loginSubmissionState } from "../../auth/loginState";
 import { useAdminSessionStore } from "../../stores/adminSession";
 import { ADMIN_LOGIN_PATH, safeAdminDestination } from "../../../../shared/adminPaths";
 import BakaIdButton from "../../components/BakaIdButton.vue";
-import { BAKAID_RESULTS, loadBakaIdConfig, startAdminBakaIdLogin } from "../../api/bakaid";
+import { BAKAID_RESULTS, BAKAID_TOAST_TONE, loadBakaIdConfig, startAdminBakaIdLogin } from "../../api/bakaid";
 import { goToBakaId, takeBakaIdTicket } from "../../auth/bakaidNavigation";
 import { siteInfo } from "../../siteInfo";
 
@@ -206,8 +205,13 @@ async function submit(): Promise<void> {
 
 onMounted(async () => {
   timer = window.setInterval(() => { tick.value = Date.now(); }, 1000);
-  // 地址里的 ?bakaid=… 保留（和邮箱登录页一样），说明随页面一直显示；# 后面的一次性票据已在读取时去掉
+  // 地址里的 ?bakaid=… 弹一条胶囊通知后去掉（和邮箱登录页一样）；# 后面的一次性票据已在读取时去掉
   resumeFromBakaId();
+  const note = bakaidNote.value;
+  if (note) {
+    toast(note.text, BAKAID_TOAST_TONE[note.tone]);
+    void router.replace({ query: { ...route.query, bakaid: undefined } });
+  }
   void loadBakaIdConfig().then((config) => { bakaidAdmin.value = config.adminLogin; }, () => { bakaidAdmin.value = false; });
   try {
     if (await probeLoginSession("admin")) await router.replace(safeAdminDestination(route.query.redirect));
