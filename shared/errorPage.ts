@@ -25,9 +25,7 @@ const escapeHtml = (value: string): string =>
   value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
 export const ERROR_LOGO_SVG = '<svg class="ep-logo" viewBox="0 0 128 128" aria-hidden="true" focusable="false">'
-  + '<path d="M14 54H30M8 70H30" fill="none" stroke="#a8d2f3" stroke-width="10" stroke-linecap="round"/>'
-  + '<g transform="rotate(-10 79 64)" fill="none" stroke="#8cc2ee" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">'
-  + '<rect x="42" y="38" width="74" height="52" rx="12"/><path d="M50 48 79 68 108 48"/></g></svg>';
+  + '<path d="M36 94A20 20 0 0 1 38 54.5A27 27 0 0 1 89 50A22 22 0 0 1 92 94Z" fill="none" stroke="#8cc2ee" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 const ERROR_FAVICON = `data:image/svg+xml,${encodeURIComponent(ERROR_LOGO_SVG.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" '))}`;
 

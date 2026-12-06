@@ -9,10 +9,11 @@ const text = (path: string) => read(path).toString("utf8");
 test("logo 是纯矢量 SVG：有 viewBox、没有位图或外部引用、没有脚本", () => {
   const svg = text("public/logo.svg");
   assert.match(svg, /<svg [^>]*viewBox="0 0 128 128"/);
-  assert.match(svg, /<path d="M16 50H30M8 64H30M18 78H30" fill="none" stroke="#a8d2f3"/, "三道速度线");
-  assert.match(svg, /<rect x="42" y="38" width="74" height="52" rx="12" stroke-width="8"\/>/, "倾斜的信封");
-  assert.doesNotMatch(svg, /f0a0ba|eaf4fc|<circle|<rect width="128"/, "没有粉色、没有底板外框");
-  for (const color of svg.match(/#[0-9a-f]{6}/gi) ?? []) assert.ok(["#8cc2ee", "#a8d2f3"].includes(color.toLowerCase()), color);
+  assert.ok(svg.includes('<path d="M36 94A20 20 0 0 1 38 54.5A27 27 0 0 1 89 50A22 22 0 0 1 92 94Z" fill="none" stroke="#8cc2ee" stroke-width="8"'), "线条云朵");
+  assert.match(svg, /<path d="M46 76Q52 70 60 72" fill="none" stroke="#c1dff6"/, "云里的高光");
+  assert.match(svg, /<path d="M102 18Q103\.5 26\.5 112 28[^"]*" fill="#a8d2f3"/, "右上角的小星星");
+  assert.doesNotMatch(svg, /f0a0ba|eaf4fc|<circle|<rect/, "没有粉色、没有底板外框");
+  for (const color of svg.match(/#[0-9a-f]{6}/gi) ?? []) assert.ok(["#8cc2ee", "#a8d2f3", "#c1dff6"].includes(color.toLowerCase()), color);
   assert.doesNotMatch(svg, /<image|<script|<foreignObject|href=|url\(|data:/i);
   assert.match(svg, /<title>Baka Mail<\/title>/);
 });

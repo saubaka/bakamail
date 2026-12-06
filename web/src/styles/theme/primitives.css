@@ -109,12 +109,11 @@ kbd { display: inline-block; padding: 3px 7px; border-radius: var(--r-xs); backg
 .site-brand { display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--ink); font-size: 15px; font-weight: 650; line-height: 1.3; text-decoration: none; }
 .site-brand small { display: block; color: var(--ink-3); font-size: 11.5px; font-weight: 500; }
 .app-logo { display: block; flex: none; width: var(--logo-size, 32px); height: var(--logo-size, 32px); }
-.app-logo :is(.app-logo__speed, .app-logo__body, .app-logo__flap) { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.app-logo__speed { stroke: var(--blue-400); stroke-width: 6; }
-.app-logo__body { stroke: var(--blue-500); stroke-width: 8; }
-.app-logo__flap { stroke: var(--blue-500); stroke-width: 6; }
-.app-logo.is-small .app-logo__speed { stroke-width: 10; }
-.app-logo.is-small :is(.app-logo__body, .app-logo__flap) { stroke-width: 12; }
+.app-logo :is(.app-logo__cloud, .app-logo__glow) { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.app-logo__cloud { stroke: var(--blue-500); stroke-width: 8; }
+.app-logo__glow { stroke: var(--blue-300); stroke-width: 6; }
+.app-logo__spark { fill: var(--blue-400); stroke: var(--blue-400); stroke-width: 3; stroke-linejoin: round; }
+.app-logo.is-small .app-logo__cloud { stroke-width: 12; }
 .site-brand__logo { --logo-size: 34px; }
 :where(button:not([class]), input[type="button"]:not([class]), input[type="submit"]:not([class])) { min-height: 38px; padding: 0 16px; border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--surface); color: var(--ink); font-weight: 600; cursor: pointer; transition: transform .45s var(--spring), background-color var(--t-fast) var(--ease); }
 :where(button:not([class])):hover:not(:disabled) { background: var(--blue-50); }
