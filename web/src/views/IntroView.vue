@@ -40,7 +40,7 @@
 
       <section v-intro-reveal class="intro-closing intro-reveal--split" aria-labelledby="closing-title"><h2 id="closing-title" class="intro-stagger" style="--i: 0">已经有账号了？<br />直接登录。</h2><router-link class="intro-button intro-stagger" style="--i: 1" :to="entry">{{ signedIn ? '进入邮箱' : '登录邮箱' }}<span aria-hidden="true">↗</span></router-link></section>
     </main>
-    <footer class="intro-footer"><div class="intro-footer-links"><router-link to="/">项目介绍</router-link><a :href="repositoryUrl" target="_blank" rel="noopener noreferrer">Github</a><router-link to="/password-reset">重置密码</router-link></div><p>© {{ year }} saubaka. BakaMail.</p></footer>
+    <footer class="intro-footer"><div class="intro-footer-links"><router-link to="/">项目介绍</router-link><a :href="repositoryUrl" target="_blank" rel="noopener noreferrer">Github</a><router-link to="/password-reset">重置密码</router-link><router-link to="/privacy">隐私条款</router-link></div><p>© {{ year }} saubaka. BakaMail.</p></footer>
   </div>
 </template>
 

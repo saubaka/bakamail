@@ -92,6 +92,8 @@
       <p class="hint-line">
         <template v-if="bakaidMode && pending"><button class="hint-link" type="button" :disabled="busy" @click="dropPending">换一个 Baka ID</button><span class="hint-dot" aria-hidden="true">·</span></template>
         <router-link to="/login">返回登录</router-link>
+        <span class="hint-dot" aria-hidden="true">·</span>
+        <router-link to="/privacy">隐私条款</router-link>
       </p>
     </section>
   </main>

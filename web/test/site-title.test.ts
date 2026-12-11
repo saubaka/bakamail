@@ -33,7 +33,7 @@ test("生产路由的全局导航完成钩子按站点信息设置标题：首�
   const afterEach = runInNewContext(`(${hook[1]})`, {
     document, scheduleSessionCheck: () => { checks++; }, pageTitleFor,
   }) as (route: { name?: string }) => void;
-  const routes = ["intro", "login", "register", "password-reset", "unavailable", "not-found",
+  const routes = ["intro", "login", "register", "password-reset", "privacy", "unavailable", "not-found",
     "mail", "mail-search", "mail-drafts", "mail-contacts", "mail-settings", "admin-login",
     "admin-overview", "admin-accounts", "admin-invites", "admin-mail-ops", "admin-security",
     "admin-human-check", "admin-admins", "admin-system", "admin-seo", "future-page", undefined];

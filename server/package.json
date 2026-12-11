@@ -1,6 +1,6 @@
 {
   "name": "@bakamail/server",
-  "version": "0.15.2",
+  "version": "0.16.0",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -9,10 +9,10 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "express": "^5.1.0",
+    "express": "^5.3.0",
     "imapflow": "^1.0.199",
-    "mailparser": "^3.7.4",
-    "nodemailer": "^10.0.10",
+    "mailparser": "^3.15.4",
+    "nodemailer": "^10.6.6",
     "pngjs": "^7.0.0"
   },
   "devDependencies": {

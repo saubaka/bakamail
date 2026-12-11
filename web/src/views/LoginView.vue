@@ -47,6 +47,7 @@
         </div>
         <nav class="login-secondary-nav" aria-label="其他入口">
           <router-link to="/">了解 {{ siteInfo.siteName }}</router-link>
+          <router-link to="/privacy">隐私条款</router-link>
         </nav>
       </section>
     </main>

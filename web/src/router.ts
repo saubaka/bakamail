@@ -23,6 +23,7 @@ export const router = createRouter({
     { path: "/login", name: "login", component: () => import("./views/LoginView.vue") },
     { path: "/register", name: "register", component: () => import("./views/RegisterView.vue") },
     { path: "/password-reset", name: "password-reset", component: () => import("./views/PasswordResetView.vue") },
+    { path: "/privacy", name: "privacy", component: () => import("./views/PrivacyView.vue") },
     { path: "/unavailable", name: "unavailable", component: () => import("./views/ServiceUnavailableView.vue") },
     { path: "/setup", name: "setup", component: () => import("./views/SetupView.vue") },
     { path: "/mail", meta: { auth: "mail" }, component: () => import("./components/MailWorkspace.vue"), children: [

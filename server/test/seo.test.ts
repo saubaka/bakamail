@@ -202,7 +202,7 @@ test("首页页面：标题、描述、规范网址、分享卡片、结构化�
 });
 
 test("其他页面：标题是站点名，一律 noindex 并带响应头，不输出描述、规范网址、分享卡片或结构化数据", () => {
-  for (const path of ["/login", "/register", "/password-reset", "/mail", "/mail/search", "/setup", "/some-admin-entry/overview", "/unavailable"]) {
+  for (const path of ["/login", "/register", "/password-reset", "/privacy", "/mail", "/mail/search", "/setup", "/some-admin-entry/overview", "/unavailable"]) {
     const { html, headers } = page(path);
     assert.match(html, /<title>某某邮箱<\/title>/, path);
     assert.match(html, /<meta name="robots" content="noindex, nofollow" \/>/, path);

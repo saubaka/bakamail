@@ -23,7 +23,7 @@
     },
     "CHANGELOG.md": {
       "source": "CHANGELOG.md",
-      "sha256": "129bafda687e99fa599701a36f5800a2c526a752b75a69ab91e9dd2e8c92c90b",
+      "sha256": "964012ca9cb48eef55150d4b7ac9c504c560aaaf04ed33d2ba565ed07b0e37cd",
       "executable": false
     },
     "deploy/bakamail.env.example": {
@@ -88,12 +88,12 @@
     },
     "package-lock.json": {
       "source": "package-lock.json",
-      "sha256": "c417c3c793cc29b77a1e01245901734f3813018fe1cdc8c18620c6af43f7f70d",
+      "sha256": "fa3b010e9cbc900aabf8fabb17e98335d5e6f87423dc658c7b4a47b35154b9e9",
       "executable": false
     },
     "package.json": {
       "source": "package.json",
-      "sha256": "59b0fa58c559bab9ff7da11643d61b786cb88e3e0a3aeba09a2fd7d65d4bca22",
+      "sha256": "22d714aa9bb701b4f0e6dd6b4ebd038bc28c8a03c4c4eabf3b89fe733a33f146",
       "executable": false
     },
     "README.en.md": {
@@ -183,7 +183,7 @@
     },
     "server/package.json": {
       "source": "server/package.json",
-      "sha256": "54a9d9355065199eb500c92ba5e60d3660b5229628ba4329b47276badef3147f",
+      "sha256": "a3385b5f7ee9ec49419f1acb8ef6ffbdb05a932a45ca164a538214ecd8292105",
       "executable": false
     },
     "server/src/admin/accountCleanup.ts": {
@@ -543,7 +543,7 @@
     },
     "server/test/error-pages.test.ts": {
       "source": "server/test/error-pages.test.ts",
-      "sha256": "d784bb77375f8be1a5818ed3aa6a7f0eea4ba8285fbaa1dd8470765e1722f1fc",
+      "sha256": "436db62e3a69b3eee605819d9cad68f4a21d357392c0fda30c259ebc9b4ff2fb",
       "executable": false
     },
     "server/test/fixtures/fake-maddy-broken.sh": {
@@ -628,7 +628,7 @@
     },
     "server/test/seo.test.ts": {
       "source": "server/test/seo.test.ts",
-      "sha256": "ec43907b6ebc03f44b37275e800f476b75ad33a9a6de4f700024b5967c95dce9",
+      "sha256": "ce389d21f6557974884cca8b69ebd98b5c86de411f9486b09165fe851505297d",
       "executable": false
     },
     "server/test/static.test.ts": {
@@ -678,7 +678,7 @@
     },
     "shared/publicRoutes.ts": {
       "source": "shared/publicRoutes.ts",
-      "sha256": "f494f1eee065030dd4c013dffa4d1b80b492b8f7bf663a9bad8d51acc9f605ee",
+      "sha256": "111b92f4f06646ee7b5324d73c3f62b5745f5dfb63cdf83a48ba30e59fca3af7",
       "executable": false
     },
     "shared/seo.ts": {
@@ -693,7 +693,7 @@
     },
     "web/package.json": {
       "source": "web/package.json",
-      "sha256": "84a950d059bade536c272d6fe1d2d4d297cbc3ee7def3c187c15e17ded5bfc23",
+      "sha256": "e2203bf867d6cab56054e3a2bf5a213023888aac4e694900cf8e68cf94a81135",
       "executable": false
     },
     "web/public/apple-touch-icon.png": {
@@ -1193,7 +1193,7 @@
     },
     "web/src/router.ts": {
       "source": "web/src/router.ts",
-      "sha256": "fd4fbf0e3e482fcc6c2933c9f57ce42d6f85a5ec8ce61eeb5f9e921c90f71ce0",
+      "sha256": "5a8746656d4432c050fd0c69f08d8140b81f0decfc7562c2511ec8122616b732",
       "executable": false
     },
     "web/src/scrollReveal.ts": {
@@ -1423,12 +1423,12 @@
     },
     "web/src/views/IntroView.vue": {
       "source": "web/src/views/IntroView.vue",
-      "sha256": "60962e0f5e3a3f23fe4b0e61dd2a00c00621121a0d10f7453505de541a16373b",
+      "sha256": "44111d2feaa4b1bf3fa01c7a312053d26e6262a7e46f6208fa8facb1bb0ec58b",
       "executable": false
     },
     "web/src/views/LoginView.vue": {
       "source": "web/src/views/LoginView.vue",
-      "sha256": "6ada199af90a01c825ecf6e69f837e78ab96afd2b585711c81fa12f5e01d7322",
+      "sha256": "5d192aeb660061009108f9868eebfe3033fee3ce725c555a0bea5d5e55b2f85e",
       "executable": false
     },
     "web/src/views/MailView.vue": {
@@ -1446,9 +1446,14 @@
       "sha256": "72a7f6a6ca21f085e0e48b0fdf406b936638788c17fe40184220d55413882f3c",
       "executable": false
     },
+    "web/src/views/PrivacyView.vue": {
+      "source": "web/src/views/PrivacyView.vue",
+      "sha256": "860f1dcd468632afacfb4f96168f21b4e137932e16b5d175b0832d091b054b03",
+      "executable": false
+    },
     "web/src/views/RegisterView.vue": {
       "source": "web/src/views/RegisterView.vue",
-      "sha256": "e7026940a93440293b3437131ea0c186afe495346528e283d2d964e11572ff12",
+      "sha256": "18ad45c3514ddd9d9110ff5330a951f55e4aecdc741675d5a19de3e0b642236b",
       "executable": false
     },
     "web/src/views/SearchView.vue": {
@@ -1693,7 +1698,7 @@
     },
     "web/test/intro-footer.test.ts": {
       "source": "web/test/intro-footer.test.ts",
-      "sha256": "9b9c7495d631941e14a718110e5c3a996a7442269a9103c1011687abe5e42b8e",
+      "sha256": "771c32fc2b01a9fb6ff34a70fd06d06b2e204337076b3e3668356330e7642752",
       "executable": false
     },
     "web/test/intro-header.test.ts": {
@@ -1836,6 +1841,11 @@
       "sha256": "9d47aa1f4c9799a41f64d627cdc847334def14254078ccb217272b2e6bad6e93",
       "executable": false
     },
+    "web/test/privacy-page.test.ts": {
+      "source": "web/test/privacy-page.test.ts",
+      "sha256": "516209467ad2db354503b8ef26e95cfa647ac88657b42fe65b3fe31770949c56",
+      "executable": false
+    },
     "web/test/reader.test.ts": {
       "source": "web/test/reader.test.ts",
       "sha256": "dd5bcc62ecd70e173c3f4800de499f495f00a67beeeb5baea8a7ee68a6e3de24",
@@ -1893,7 +1903,7 @@
     },
     "web/test/site-title.test.ts": {
       "source": "web/test/site-title.test.ts",
-      "sha256": "384fa046edcfb99c77d70a0b080978a7169e37189dc7970e8b2d2f9881f6002b",
+      "sha256": "5c8cca0965571a2ea45a4ff8ae622b534f021b7530f0a3c6804cc6d747930ac9",
       "executable": false
     },
     "web/test/stagger-trend.test.ts": {
