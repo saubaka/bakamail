@@ -11,7 +11,7 @@
         :required="required"
         @keydown="updateCaps"
         @keyup="updateCaps"
-        @blur="capsLock = false"
+        @blur="clearCaps"
       />
       <button
         class="password-entry__toggle"
@@ -24,12 +24,12 @@
         {{ visible ? "隐藏" : "显示" }}
       </button>
     </span>
-    <small v-if="capsLock" class="password-entry__caps" role="status">大写锁定已开启</small>
   </label>
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
+import { onBeforeUnmount, ref } from "vue";
+import { notify, type NoticeHandle } from "../notifications";
 
 withDefaults(
   defineProps<{
@@ -53,8 +53,24 @@ withDefaults(
 const model = defineModel<string>({ required: true });
 const visible = ref(false);
 const capsLock = ref(false);
+let capsNotice: NoticeHandle | undefined;
+
+function clearCaps(): void {
+  capsLock.value = false;
+  capsNotice?.dismiss();
+  capsNotice = undefined;
+}
 
 function updateCaps(event: KeyboardEvent): void {
-  capsLock.value = event.getModifierState("CapsLock");
+  const next = event.getModifierState("CapsLock");
+  if (next && !capsLock.value) {
+    capsNotice = notify("大写锁定已开启", "warning");
+  } else if (!next && capsLock.value) {
+    capsNotice?.dismiss();
+    capsNotice = undefined;
+  }
+  capsLock.value = next;
 }
+
+onBeforeUnmount(clearCaps);
 </script>

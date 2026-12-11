@@ -10,7 +10,7 @@
       <p class="mail-notice">
         后台账号与邮箱密码完全分离：即使某个邮箱密码泄露，也拿不到管理权限。
       </p>
-      <p v-if="loadError" class="form-error" role="alert">
+      <p v-if="loadError" v-capsule-notice="{ action: { label: '重试读取', run: async () => { await load(); } } }" class="form-error" role="alert">
         {{ loadError }}<span v-if="admins.length">下方保留的是上次成功读取的列表。</span>
         <button class="button button--soft" type="button" :disabled="loading || busy" @click="load">重试</button>
       </p>

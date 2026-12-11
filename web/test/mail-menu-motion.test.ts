@@ -75,13 +75,16 @@ test("桌面左侧菜单、文件夹列表、手机底部胶囊、手机展开�
   assert.match(source("mail/highlightMotion.ts"), /HIGHLIGHT_MS = 700/);
 });
 
-test("校验提示出现不再拉高、移动另一侧文本框；提示平滑展开与收起", () => {
+test("表单校验与大写锁定改走原生胶囊通知，不再向输入框旁插入红字节点或错位密码按钮", () => {
   const css = source("styles/theme-controls.css");
   assert.match(css, /#app \.field \{ align-content: start; \}/);
-  assert.match(css, /\.themed-field-error \{[^}]*overflow: hidden;[^}]*animation: themed-error-in \.3s/);
-  assert.match(css, /\.themed-field-error\.is-leaving \{ animation: themed-error-out \.2s/);
+  assert.doesNotMatch(css, /\.themed-field-error|themed-error-in|themed-error-out/);
   const code = source("themeControls.ts");
-  assert.match(code, /error\.node\.classList\.add\("is-leaving"\); setTimeout\(\(\) => error\.node\.remove\(\), 220\)/);
+  assert.doesNotMatch(code, /themed-field-error|input\.after\(node\)/);
+  assert.match(code, /notify\(message, "error"\)/);
+  const mailPages = source("styles/mail-pages.css");
+  assert.match(mailPages, /\.password-entry input \{ display: block; width: 100%; padding-right: 76px !important; \}/);
+  assert.doesNotMatch(mailPages, /\.password-entry__caps/);
 });
 
 test("设置页不再显示“动效和性能模式选好就生效…”那句说明", () => {

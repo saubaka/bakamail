@@ -31,7 +31,7 @@
               <span>网址</span>
               <input v-model="website" tabindex="-1" autocomplete="off" />
             </label>
-            <p v-if="hint" v-capsule-notice class="field-error field--wide">{{ hint }}</p>
+            <p v-if="hint && hint !== reasonError" v-capsule-notice class="field-error field--wide">{{ hint }}</p>
             <button class="button button--primary field--wide" type="submit" :disabled="busy || lockedSeconds > 0">
               {{ busy ? "正在开通…" : lockedSeconds > 0 ? `${Math.ceil(lockedSeconds / 60)} 分钟后可重试` : "开通邮箱" }}
             </button>
@@ -69,7 +69,7 @@
           <span class="field__label">申请理由（可选）</span>
           <textarea v-model="reason" rows="3" maxlength="500" :disabled="busy" :aria-describedby="reasonError ? 'register-reason-help register-reason-error' : 'register-reason-help'" :aria-invalid="Boolean(reasonError)" />
           <span id="register-reason-help" class="hint-line">{{ reason.length }}/500 字符，最多 2 个链接。请勿填写密码或其他敏感信息。</span>
-          <span v-if="reasonError" id="register-reason-error" class="field-error" role="alert">{{ reasonError }}</span>
+          <span v-if="reasonError" id="register-reason-error" v-capsule-notice class="field-error" role="alert">{{ reasonError }}</span>
         </label>
         <HumanCheck
           ref="humanRef"
@@ -84,7 +84,7 @@
           <span>网址</span>
           <input v-model="website" tabindex="-1" autocomplete="off" />
         </label>
-        <p v-if="hint" v-capsule-notice class="field-error field--wide">{{ hint }}</p>
+        <p v-if="hint && hint !== reasonError" v-capsule-notice class="field-error field--wide">{{ hint }}</p>
         <button class="button button--primary field--wide" type="submit" :disabled="busy || lockedSeconds > 0 || !challengeReady">
           {{ busy ? "正在提交…" : lockedSeconds > 0 ? `${Math.ceil(lockedSeconds / 60)} 分钟后可重试` : "提交申请" }}
         </button>

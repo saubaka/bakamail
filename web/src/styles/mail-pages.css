@@ -1,8 +1,7 @@
 .password-entry { position: relative; display: block; }
-.password-entry input { width: 100%; padding-right: 76px !important; }
+.password-entry input { display: block; width: 100%; padding-right: 76px !important; }
 .password-entry__toggle { position: absolute; top: 50%; right: 7px; min-width: 52px; min-height: 30px; padding: 0 12px; border: 0; border-radius: var(--r-pill); background: var(--surface); color: var(--ink-2); font-size: 12px; font-weight: 600; cursor: pointer; transform: translateY(-50%); box-shadow: inset 0 0 0 1px var(--line); transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
 .password-entry__toggle:hover, .password-entry__toggle:focus-visible { background: var(--blue-100); color: var(--ink); }
-.password-entry__caps { color: var(--bad-ink); font-size: 12px; }
 .password-rules { display: flex; flex-wrap: wrap; gap: 6px; margin: -2px 0 2px; padding: 0; list-style: none; }
 .password-rules li { padding: 4px 10px; border-radius: var(--r-pill); background: var(--chip); color: var(--ink-3); font-size: 11.5px; font-weight: 600; transition: background-color .4s var(--ease), color .4s var(--ease); }
 .password-rules li.is-valid { background: var(--good-bg); color: var(--ink-2); }

@@ -24,7 +24,7 @@
             <div class="hv-actions field--wide">
               <button v-press-feedback="'submit'" class="button button--primary" type="submit" :disabled="working || !canSaveKeys">{{ busy === "save" ? "正在保存…" : "保存密钥" }}</button>
               <button class="button button--soft" type="button" :disabled="working || !state.hasSecret || dirty" @click="checkSecret">{{ busy === "check" ? "正在检查…" : "检查私有密钥" }}</button>
-              <span v-if="secretCheck" class="hv-inline" :class="secretCheck.valid ? 'is-good' : 'is-bad'" role="status">{{ secretCheck.message }}</span>
+              <span v-if="secretCheck?.valid" class="hv-inline is-good" role="status">{{ secretCheck.message }}</span>
             </div>
           </form>
         </div>
@@ -40,7 +40,6 @@
             <div class="hv-actions">
               <button v-press-feedback="'submit'" class="button button--primary" type="button" :disabled="working || previewToken.length < 10" @click="confirmToken">{{ busy === "verify" ? "正在核对…" : "确认这次验证" }}</button>
               <span v-if="state.verified && state.verifiedAt" class="hv-inline">上次通过 {{ formatTime(state.verifiedAt) }}</span>
-              <span v-if="verifyMessage" class="hv-inline is-bad" role="alert">{{ verifyMessage }}</span>
             </div>
           </template>
         </div>
@@ -120,7 +119,6 @@ const error = ref("");
 const siteKey = ref("");
 const secret = ref("");
 const previewToken = ref("");
-const verifyMessage = ref("");
 const secretCheck = ref<{ valid: boolean; message: string } | null>(null);
 const widgetRef = ref<InstanceType<typeof TurnstileWidget> | null>(null);
 
@@ -178,20 +176,20 @@ async function saveKeys(): Promise<void> {
   const next = await run("save", () => saveHumanVerification(body), "保存失败，请稍后重试");
   if (!next) return;
   adopt(next);
-  secretCheck.value = null; verifyMessage.value = "";
+  secretCheck.value = null;
   toast(next.autoDisabled ? "密钥已保存；原先的启用状态已自动停用，请重新验证" : "密钥已保存，请继续做真实验证");
 }
 
 async function checkSecret(): Promise<void> {
   const result = await run("check", () => checkTurnstileSecret(), "检查失败，请稍后重试");
-  if (result) secretCheck.value = result;
+  if (!result) return;
+  if (result.valid) { secretCheck.value = result; toast(result.message); }
+  else { secretCheck.value = null; toast(result.message, "error"); }
 }
 
 async function confirmToken(): Promise<void> {
-  verifyMessage.value = "";
   const next = await run("verify", () => verifyTurnstileToken(previewToken.value), "核对失败，请稍后重试");
   if (next) { adopt(next); toast("真实验证通过，现在可以启用了"); }
-  else verifyMessage.value = error.value;
   previewToken.value = "";
   widgetRef.value?.reset();
 }
@@ -221,7 +219,7 @@ async function clearAll(): Promise<void> {
     tone: "danger",
   }))) return;
   const next = await run("clear", () => clearHumanVerification(), "清除失败，请稍后重试");
-  if (next) { adopt(next); secretCheck.value = null; verifyMessage.value = ""; toast("已清除，邮箱入口使用内建验证码"); }
+  if (next) { adopt(next); secretCheck.value = null; toast("已清除，邮箱入口使用内建验证码"); }
 }
 
 const range = ref<TrendRange>("24h");
@@ -276,7 +274,6 @@ onBeforeUnmount(() => { statsController?.abort(); window.clearInterval(statsTime
 .hv-inline { color: var(--ink-2); font-size: 12.5px; line-height: 1.6; overflow-wrap: anywhere; }
 .hv-inline.is-good { color: var(--ink); }
 .hv-inline.is-good::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--blue-500); vertical-align: 1px; }
-.hv-inline.is-bad { color: var(--bad-ink); }
 .hv-warn { margin: 0 0 4px; padding: 10px 14px; border-radius: var(--r-m); background: var(--warn-bg); color: var(--ink); font-size: 13px; line-height: 1.7; }
 .hv-widget { max-width: 420px; }
 .hv-switch { position: relative; display: inline-flex; align-items: center; gap: 10px; color: var(--ink-2); font-size: 13px; cursor: pointer; }

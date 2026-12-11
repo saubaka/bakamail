@@ -27,7 +27,6 @@
         <i class="admin-skeleton__bar"></i><i class="admin-skeleton__bar" style="width: 72%"></i>
       </div>
     </div>
-    <p v-if="state.error" class="appearance-state" role="status">{{ state.error }}</p>
     <button v-if="state.blocked && !state.incoming && !state.loading && Boolean(state.error)" class="button button--soft" type="button" :disabled="state.saving" @click="reload">重新读取已保存配置</button>
     <section v-if="state.incoming" class="appearance-review" aria-labelledby="appearance-review-heading">
       <h3 id="appearance-review-heading">重新读取后的配置审阅</h3>
@@ -37,11 +36,11 @@
         <section><h4>服务器已保存</h4><p v-for="type in types" :key="type">{{ describe(state.incoming, type) }}</p><p>堆叠 {{ state.incoming.notificationMotion.stackMs }} 毫秒</p></section>
       </div>
       <div class="appearance-actions">
-        <button class="button button--soft" type="button" @click="editor.review(false)">放弃本次草稿，采用已保存配置</button>
-        <button class="button button--soft" type="button" @click="editor.review(true)">保留本次草稿，按新版本继续审阅</button>
+        <button class="button button--soft" type="button" @click="review(false)">放弃本次草稿，采用已保存配置</button>
+        <button class="button button--soft" type="button" @click="review(true)">保留本次草稿，按新版本继续审阅</button>
       </div>
     </section>
-    <form v-if="state.saved" class="appearance-form" novalidate @submit.prevent="save">
+    <form v-if="state.saved" ref="formElement" class="appearance-form" novalidate @submit.prevent="save">
       <fieldset class="appearance-display" :disabled="disabled">
         <legend class="appearance-legend">显示与关闭（秒）</legend>
         <p class="appearance-help" id="appearance-display-help">可设为 1–120 秒的整数，从通知完整显示后开始计时，不含动画时间。鼠标悬停、键盘聚焦、被其他通知盖住或页面在后台时会暂停计时。选“手动关闭”则一直显示，直到点关闭。</p>
@@ -93,24 +92,23 @@
           <button class="button button--soft" type="button" @click="editor.motionPreset('default')">恢复动画默认</button>
         </div>
       </fieldset>
-      <p v-if="!valid" class="appearance-state" id="appearance-validation" role="status">请填写范围内的整数；空值、小数和越界值不能预览或保存。</p>
       <div class="appearance-save-row">
         <p class="appearance-help">{{ state.blocked ? '读取失败或版本冲突：保存已禁用，请重新读取并审阅。' : '显示与动画一起保存；预设只修改草稿，保存后才影响后续全局通知。' }}</p>
         <button class="button button--soft" type="button" :disabled="disabled || !dirty" @click="undo">撤销未保存编辑</button>
-        <button v-press-feedback="'submit'" class="button button--primary" type="submit" :disabled="disabled || !valid || !dirty">{{ state.saving ? '保存中…' : '保存通知设置' }}</button>
+        <button v-press-feedback="'submit'" class="button button--primary" type="submit" :disabled="disabled || !dirty">{{ state.saving ? '保存中…' : '保存通知设置' }}</button>
       </div>
     </form>
     <section v-if="state.saved" class="appearance-preview" aria-labelledby="appearance-preview-heading">
       <h3 id="appearance-preview-heading">预览当前草稿</h3>
       <p class="appearance-help">预览使用真实的通知计时，不会保存，也不影响其他通知或邮件。关闭预览会清除模拟任务。剩余秒数只在通知可读、页面活跃时才会减少。</p>
       <div class="appearance-actions">
-        <button v-for="tone in tones" :key="tone" class="button button--soft" type="button" :disabled="!canPreview" @click="preview(tone)">预览{{ labels[tone] }}</button>
-        <button class="button button--soft" type="button" :disabled="!canPreview" @click="progress()">预览加载</button>
-        <button class="button button--soft" type="button" :disabled="!canPreview" @click="progress('success')">加载→成功</button>
-        <button class="button button--soft" type="button" :disabled="!canPreview" @click="progress('error')">加载→失败</button>
-        <button class="button button--soft" type="button" :disabled="!canPreview || !timed('loading')" @click="progress('success', true)">加载收起后结果</button>
-        <button class="button button--soft" type="button" :disabled="!canPreview" @click="preview('error', true)">长文字与重试</button>
-        <button class="button button--soft" type="button" :disabled="!canPreview" @click="previews.stack(editor.candidate())">多条堆叠</button>
+        <button v-for="tone in tones" :key="tone" class="button button--soft" type="button" :disabled="disabled" @click="preview(tone)">预览{{ labels[tone] }}</button>
+        <button class="button button--soft" type="button" :disabled="disabled" @click="progress()">预览加载</button>
+        <button class="button button--soft" type="button" :disabled="disabled" @click="progress('success')">加载→成功</button>
+        <button class="button button--soft" type="button" :disabled="disabled" @click="progress('error')">加载→失败</button>
+        <button class="button button--soft" type="button" :disabled="disabled || !timed('loading')" @click="progress('success', true)">加载收起后结果</button>
+        <button class="button button--soft" type="button" :disabled="disabled" @click="preview('error', true)">长文字与重试</button>
+        <button class="button button--soft" type="button" :disabled="disabled" @click="previewStack">多条堆叠</button>
         <button class="button button--soft" type="button" @click="previews.finishWaiting">完成等待预览</button>
         <button class="button button--soft" type="button" @click="previews.clear">关闭所有预览</button>
       </div>
@@ -140,7 +138,7 @@ const editor = createNotificationAppearanceEditor({ request: (path, options) => 
   feedback: (message, tone) => { notify(message, tone); } });
 const { state, valid, dirty } = editor;
 const disabled = computed(() => state.blocked || state.loading || state.saving);
-const canPreview = computed(() => valid.value && !disabled.value);
+const formElement = ref<HTMLFormElement | null>(null);
 const types = NOTIFICATION_TYPES, tones: NotificationTone[] = ['success', 'info', 'warning', 'error'];
 const fields: { key: keyof NotificationTiming; label: string; max: number }[] = [
   { key: 'enterMs', label: '入场', max: 3000 }, { key: 'exitMs', label: '退场', max: 3000 },
@@ -157,11 +155,25 @@ function describe(config: UiConfigV2, type: NotificationType) {
 }
 function phaseName(phase: string) { return ({ enter: '入场', capsule: '可读', complete: '结果可读', 'text-out': '文字退场', 'text-in': '文字入场', exit: '出场', hidden: '等待提示已收起，任务继续', disposed: '已结束' } as Record<string, string>)[phase] ?? phase; }
 function reasonName(reason: string) { return ({ enter: '入场', background: '背景堆叠', hidden: '页面隐藏', blur: '页面失焦', hover: '悬停', focus: '通知内焦点', text: '文字切换', stack: '堆叠切换', action: '按钮执行', leaving: '出场', 'hidden-view': '提示已收起' } as Record<string, string>)[reason] ?? reason; }
-function preview(tone: NotificationTone, long = false) { if (canPreview.value) previews.result(editor.candidate(), tone, long); }
-function progress(tone?: 'success' | 'error', afterHide = false) { if (canPreview.value) previews.progress(editor.candidate(), tone, afterHide); }
+function ensureValid(): boolean {
+  if (valid.value) return true;
+  notify('请填写范围内的整数；空值、小数和越界值不能预览或保存。', 'error');
+  formElement.value?.querySelector<HTMLInputElement>('input[aria-invalid="true"]')?.focus();
+  return false;
+}
+function preview(tone: NotificationTone, long = false) { if (!disabled.value && ensureValid()) previews.result(editor.candidate(), tone, long); }
+function progress(tone?: 'success' | 'error', afterHide = false) { if (!disabled.value && ensureValid()) previews.progress(editor.candidate(), tone, afterHide); }
+function previewStack() { if (!disabled.value && ensureValid()) previews.stack(editor.candidate()); }
+function review(keepDraft: boolean) {
+  editor.review(keepDraft);
+  if (keepDraft && state.error) notify(state.error, 'info');
+}
 function reload() { previews.clear(); void editor.load(); }
 function undo() { previews.clear(); editor.undo(); }
-async function save() { previews.clear(); await editor.save(); }
+async function save() {
+  if (disabled.value || !dirty.value || !ensureValid()) return;
+  previews.clear(); await editor.save();
+}
 onMounted(() => { void editor.load(); });
 onBeforeUnmount(() => { editor.dispose(); previews.dispose(); });
 </script>

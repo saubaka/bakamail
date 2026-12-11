@@ -53,9 +53,10 @@ let active = true;
 let controller: AbortController | undefined;
 async function submit(): Promise<void> {
   if (busy.value) return;
-  hint.value = adminPathProblem(adminBase.value);
-  if (hint.value) return;
-  if (password.value !== confirmation.value) { hint.value = "两次输入的密码不一致"; return; }
+  hint.value = "";
+  const pathProblem = adminPathProblem(adminBase.value);
+  if (pathProblem) { toast(pathProblem, "error"); return; }
+  if (password.value !== confirmation.value) { toast("两次输入的密码不一致", "error"); return; }
   busy.value = true;
   controller = new AbortController();
   const timer = setTimeout(() => controller?.abort(), 15_000);

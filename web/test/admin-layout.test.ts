@@ -31,9 +31,9 @@ test("浏览器端密码规则与服务端一致：长度、纯数字、纯字�
 test("对话框：输入校验函数随弹窗保存，密码原样提交不再去掉首尾空格，普通文字仍去掉首尾空白", () => {
   const dialog = source("components/BakaDialog.vue");
   assert.match(dialog, /const submitted = \(\): string => \(isSecret\.value \? dialogState\.value : dialogState\.value\.trim\(\)\)/);
-  assert.match(dialog, /settleDialog\(dialogState\.mode === "prompt" \? submitted\(\) : true\)/);
-  assert.match(dialog, /<p v-if="problem" class="dialog-problem" role="status">/);
-  assert.match(dialog, /submitted\(\)\.length > 0 && !problem\.value/);
+  assert.match(dialog, /settleDialog\(value\)/);
+  assert.doesNotMatch(dialog, /class="dialog-problem"/);
+  assert.match(dialog, /notify\(invalid, "error"\)/);
   assert.doesNotMatch(dialog, /settleDialog\([^)]*\.value\.trim\(\)/, "no code path trims the submitted value directly");
   const validate = (value: string): string => (value.length < 3 ? "太短" : "");
   const pending = promptDialog({ title: "t", message: "m", inputType: "password", validate });
@@ -55,8 +55,10 @@ test("所有设置密码或角色的弹窗都带校验", () => {
   const admins = source("views/admin/AdminsView.vue");
   assert.match(admins, /validate: passwordProblem,\s*\n\s*confirmLabel: "更新并下线"/);
   assert.match(admins, /validate: roleProblem/);
-  assert.match(source("components/admin/AdminEntrySettings.vue"), /Boolean\(draftProblem\)/);
-  assert.match(source("components/admin/AdminEntrySettings.vue"), /<p v-if="draftProblem" class="field-error/);
+  const entrySettings = source("components/admin/AdminEntrySettings.vue");
+  assert.match(entrySettings, /adminPathProblem\(draft\.value\)/);
+  assert.match(entrySettings, /toast\(problem, "error"\)/);
+  assert.doesNotMatch(entrySettings, /v-if="draftProblem"[^>]*class="field-error/);
 });
 
 type FakeCell = { attrs: Map<string, string>; textContent?: string; hasAttribute(n: string): boolean; setAttribute(n: string, v: string): void };

@@ -3,10 +3,9 @@
     <div class="panel-heading"><div><span class="eyebrow">后台入口</span><h2 id="entry-settings-title">自定义管理员路径</h2><p>修改后旧地址立即停用，会话和邮局账号不变；页面无刷新切换到新地址。</p></div></div>
     <AdminSkeleton v-if="!loaded && !error" variant="block" height="var(--entry-skeleton-h, 190px)" label="正在读取入口设置…" />
     <form v-if="loaded" class="form-grid" @submit.prevent="save">
-      <label class="field field--wide"><span class="field__label">后台路径</span><input v-model="draft" maxlength="49" autocomplete="off" autocapitalize="none" spellcheck="false" :disabled="loading || saving || uncertain" aria-describedby="entry-settings-help" /><small id="entry-settings-help">使用 / 开头的单层路径，3–48 位小写字母、数字、短横线或下划线，首位字母。请在保存后更新书签。</small></label>
-      <p v-if="draftProblem" class="field-error field--wide" role="status">{{ draftProblem }}</p>
+      <label class="field field--wide"><span class="field__label">后台路径</span><input ref="inputElement" v-model="draft" maxlength="49" autocomplete="off" autocapitalize="none" spellcheck="false" :disabled="loading || saving || uncertain" aria-describedby="entry-settings-help" :aria-invalid="draftProblem ? 'true' : undefined" /><small id="entry-settings-help">使用 / 开头的单层路径，3–48 位小写字母、数字、短横线或下划线，首位字母。请在保存后更新书签。</small></label>
       <p class="hint-line">当前已保存入口：<a :href="savedUrl" @click.prevent="router.push(saved!.adminBase)">{{ savedUrl }}</a></p>
-      <button v-press-feedback="'submit'" type="submit" class="button button--primary" :disabled="loading || saving || uncertain || draft === saved?.adminBase || Boolean(draftProblem)" :aria-busy="saving">{{ saving ? "正在保存…" : "保存后台路径" }}</button>
+      <button v-press-feedback="'submit'" type="submit" class="button button--primary" :disabled="loading || saving || uncertain || draft === saved?.adminBase" :aria-busy="saving">{{ saving ? "正在保存…" : "保存后台路径" }}</button>
     </form>
     <p v-if="error" v-capsule-notice class="form-error" role="alert">{{ error }}</p>
     <button v-if="error && !loading" class="button button--soft" type="button" :disabled="saving" @click="load">重新读取已保存入口</button>
@@ -24,6 +23,7 @@ import AdminSkeleton from "./AdminSkeleton.vue";
 const router = useRouter();
 const route = useRoute();
 const saved = ref<EntrySettings | null>(null);
+const inputElement = ref<HTMLInputElement | null>(null);
 const draft = ref("");
 const loading = ref(false);
 const saving = ref(false);
@@ -62,8 +62,13 @@ async function load(): Promise<void> {
 }
 async function save(): Promise<void> {
   if (!saved.value || saving.value || loading.value || uncertain.value) return;
-  error.value = adminPathProblem(draft.value);
-  if (error.value) return;
+  const problem = adminPathProblem(draft.value);
+  if (problem) {
+    toast(problem, "error");
+    inputElement.value?.focus();
+    return;
+  }
+  error.value = "";
   saving.value = true;
   try {
     const result = await requestSettings("PATCH", { adminBase: draft.value, revision: saved.value.revision });

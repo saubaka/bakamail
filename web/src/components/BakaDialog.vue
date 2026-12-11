@@ -26,12 +26,12 @@
             :type="dialogState.inputType"
             :placeholder="dialogState.placeholder"
             :autocomplete="dialogState.inputType === 'password' ? 'new-password' : 'off'"
+            :aria-invalid="problem ? 'true' : undefined"
           />
         </label>
         <p v-if="dialogState.requiredText" class="dialog-required-hint">
           请输入 <strong>{{ dialogState.requiredText }}</strong> 以继续。
         </p>
-        <p v-if="problem" class="dialog-problem" role="status">{{ problem }}</p>
         <div class="button-row dialog-actions">
           <button class="button button--soft" type="button" @click="cancel">
             {{ dialogState.cancelLabel }}
@@ -53,6 +53,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from "vue";
 import { closeDialog, dialogState, openDialog, settleDialog } from "../dialog";
+import { notify } from "../notifications";
 
 const element = ref<HTMLDialogElement | null>(null);
 const input = ref<HTMLInputElement | null>(null);
@@ -65,7 +66,6 @@ const submitted = (): string => (isSecret.value ? dialogState.value : dialogStat
 const problem = computed(() => (dialogState.mode === "prompt" && dialogState.value && dialogState.validate ? dialogState.validate(submitted()) : ""));
 const canSubmit = computed(() => {
   if (dialogState.requiredText) return dialogState.value.trim() === dialogState.requiredText;
-  if (dialogState.mode === "prompt") return submitted().length > 0 && !problem.value;
   return true;
 });
 
@@ -89,7 +89,18 @@ function cancel(): void {
 
 function submit(): void {
   if (!canSubmit.value) return;
-  settleDialog(dialogState.mode === "prompt" ? submitted() : true);
+  if (dialogState.mode === "prompt") {
+    const value = submitted();
+    const invalid = value ? dialogState.validate?.(value) : dialogState.validate?.(value) || `请填写${fieldLabel.value}`;
+    if (invalid) {
+      notify(invalid, "error");
+      input.value?.focus();
+      return;
+    }
+    settleDialog(value);
+    return;
+  }
+  settleDialog(true);
 }
 
 function onBackdrop(event: MouseEvent): void {

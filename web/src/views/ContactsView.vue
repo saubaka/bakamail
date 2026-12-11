@@ -32,8 +32,8 @@
           </label>
           <span class="badge badge--blue">{{ filtered.length }} 位</span>
         </div>
-        <p v-if="removeError" class="mail-notice" role="alert">{{ removeError }}</p>
-        <p v-if="loadError" class="mail-notice" role="alert">
+        <p v-if="removeError" v-capsule-notice class="mail-notice" role="alert">{{ removeError }}</p>
+        <p v-if="loadError" v-capsule-notice="{ action: { label: '重试读取', run: async () => { await initialize(); } } }" class="mail-notice" role="alert">
           {{ loadError }}<span v-if="contacts.length">下方是本机保留的列表，可能尚未同步。</span>
           <button class="button button--soft" type="button" :disabled="loading || busy" @click="initialize">重试读取</button>
         </p>

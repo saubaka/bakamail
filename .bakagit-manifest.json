@@ -23,7 +23,7 @@
     },
     "CHANGELOG.md": {
       "source": "CHANGELOG.md",
-      "sha256": "c20b27afccef53e45e515ce9b4f33e27ec6cd54e6725d77443b468c5eb108e95",
+      "sha256": "129bafda687e99fa599701a36f5800a2c526a752b75a69ab91e9dd2e8c92c90b",
       "executable": false
     },
     "deploy/bakamail.env.example": {
@@ -88,12 +88,12 @@
     },
     "package-lock.json": {
       "source": "package-lock.json",
-      "sha256": "d61eee26346d6b0236bd29def9cf1517b664bc65e3ddfced2933108337b4de70",
+      "sha256": "c417c3c793cc29b77a1e01245901734f3813018fe1cdc8c18620c6af43f7f70d",
       "executable": false
     },
     "package.json": {
       "source": "package.json",
-      "sha256": "533d17762390e6175fcfae79eea627d2b9bdba7d2fc07122d356be344cdfd28d",
+      "sha256": "59b0fa58c559bab9ff7da11643d61b786cb88e3e0a3aeba09a2fd7d65d4bca22",
       "executable": false
     },
     "README.en.md": {
@@ -183,7 +183,7 @@
     },
     "server/package.json": {
       "source": "server/package.json",
-      "sha256": "1576ef63688ce1b4c655bed6bbf3d6e22a5c36e004f64edfd656e6d39c29f903",
+      "sha256": "54a9d9355065199eb500c92ba5e60d3660b5229628ba4329b47276badef3147f",
       "executable": false
     },
     "server/src/admin/accountCleanup.ts": {
@@ -693,7 +693,7 @@
     },
     "web/package.json": {
       "source": "web/package.json",
-      "sha256": "e903a1cac6ea8d6a5094f7c961e4adf0cee8567737935af5ed1e63858053d9ea",
+      "sha256": "84a950d059bade536c272d6fe1d2d4d297cbc3ee7def3c187c15e17ded5bfc23",
       "executable": false
     },
     "web/public/apple-touch-icon.png": {
@@ -903,7 +903,7 @@
     },
     "web/src/components/admin/AdminEntrySettings.vue": {
       "source": "web/src/components/admin/AdminEntrySettings.vue",
-      "sha256": "7afb270b9cb33283c0cfd85e6d7e82dd5e500a1ab610915f9321cce2fe206541",
+      "sha256": "3d50eea7a4bc09919d4d8f1f9d6106136a18eede6eadc9dcc501c44c79eccb06",
       "executable": false
     },
     "web/src/components/admin/AdminIcon.vue": {
@@ -933,7 +933,7 @@
     },
     "web/src/components/admin/NotificationAppearance.vue": {
       "source": "web/src/components/admin/NotificationAppearance.vue",
-      "sha256": "e35f1baab099355920615856778d52a68631178fa3f394706235b77f32e01f62",
+      "sha256": "9f232e2a9302fe8cef94861306fe8a9e97f5de53dff51c62b28841f15b109c0f",
       "executable": false
     },
     "web/src/components/admin/RangeTabs.vue": {
@@ -968,7 +968,7 @@
     },
     "web/src/components/BakaDialog.vue": {
       "source": "web/src/components/BakaDialog.vue",
-      "sha256": "3c503952c204d47156b85207fec342b76755ee3198a0a072315e350334e79dec",
+      "sha256": "d3ad4a945a105b7aa0669653574dc54bbbd2548c7a55e8a48a76cf9511793008",
       "executable": false
     },
     "web/src/components/BakaIdButton.vue": {
@@ -1028,7 +1028,7 @@
     },
     "web/src/components/PasswordField.vue": {
       "source": "web/src/components/PasswordField.vue",
-      "sha256": "2ae2e5d20782d0bdaca49a657e8e4e13f49f74d2ff0b849d6811709b794e2127",
+      "sha256": "3f237b6cd92d2924c1049295d8868254d5fc0efb95bca03d4b46c255792c474b",
       "executable": false
     },
     "web/src/components/RecipientField.vue": {
@@ -1273,12 +1273,12 @@
     },
     "web/src/styles/admin.css": {
       "source": "web/src/styles/admin.css",
-      "sha256": "a001b4b6db179dcf4592870e13c7e07a5ece7e3567f2d9c7a404dee84aac0266",
+      "sha256": "64a11d809f1d5e0f61ae353cfc8e25ff2c890996a273191f68f7c0f7bacd04a5",
       "executable": false
     },
     "web/src/styles/dialogs.css": {
       "source": "web/src/styles/dialogs.css",
-      "sha256": "62049c623b8d4a42710976427557639fc0ede4ec49777c40aba31ef624006617",
+      "sha256": "f22b1e9beee91dc25ec323b5902f8fc85046954667bd3d13a7eef1fd52c75482",
       "executable": false
     },
     "web/src/styles/intro.css": {
@@ -1293,7 +1293,7 @@
     },
     "web/src/styles/mail-pages.css": {
       "source": "web/src/styles/mail-pages.css",
-      "sha256": "d703a52fcca504276adf385ce454266af92329402219bf834b2ca59bc8129252",
+      "sha256": "4e49683ca4248bf116ec7fe0445714c48a7a666338ac67fdde51b4908329a50e",
       "executable": false
     },
     "web/src/styles/mail.css": {
@@ -1318,7 +1318,7 @@
     },
     "web/src/styles/theme-controls.css": {
       "source": "web/src/styles/theme-controls.css",
-      "sha256": "4837ee022656fb2be4d01eeaa62bab243b55d957588e441fe49321a22919137c",
+      "sha256": "261f185fabd8f5c4bf57030cbdc1bd6b9b866ab40374018183cbbdf406289fb9",
       "executable": false
     },
     "web/src/styles/theme/base.css": {
@@ -1348,7 +1348,7 @@
     },
     "web/src/themeControls.ts": {
       "source": "web/src/themeControls.ts",
-      "sha256": "b37c6d6486919aecdc563f2ef1ef4e451c64df7d717edb6555814e3c47dd8b82",
+      "sha256": "40ced1870064ba3ce5f88ca12968a8d690e48fa1b1854bba7aaa6ab3eec97a1a",
       "executable": false
     },
     "web/src/views/admin/AccountsView.vue": {
@@ -1368,7 +1368,7 @@
     },
     "web/src/views/admin/AdminsView.vue": {
       "source": "web/src/views/admin/AdminsView.vue",
-      "sha256": "49a76ddfa68cd191147bb4b1d2ca4078a675dbe1789fbc4f632f9c986abcfa8a",
+      "sha256": "8a46b000bd6d0e001b01bfc93577f96f215aa4df1cbc365f69ca8e577a477ec2",
       "executable": false
     },
     "web/src/views/admin/BakaIdView.vue": {
@@ -1378,7 +1378,7 @@
     },
     "web/src/views/admin/HumanVerificationView.vue": {
       "source": "web/src/views/admin/HumanVerificationView.vue",
-      "sha256": "cd7af639d4886b0024ffd7eb0e02d04ae13be670b67f5f9f2b8fe875b5c6ecba",
+      "sha256": "35332555d4851e42f96e1bbca369583bca96884a91b620a485eca7bd6b5a1a14",
       "executable": false
     },
     "web/src/views/admin/InvitesView.vue": {
@@ -1413,7 +1413,7 @@
     },
     "web/src/views/ContactsView.vue": {
       "source": "web/src/views/ContactsView.vue",
-      "sha256": "c99dc9ffd4b1eaf12782fe90acab11af07aadb77b39bb68ef3b803bb844c9fa4",
+      "sha256": "e35b44a4045dbe114839e0f6e748c3c05ba86a4b218bf477639ba8c670c26abf",
       "executable": false
     },
     "web/src/views/DraftsView.vue": {
@@ -1448,7 +1448,7 @@
     },
     "web/src/views/RegisterView.vue": {
       "source": "web/src/views/RegisterView.vue",
-      "sha256": "c4c7b9593cfeac6cd768c1490f130fb76ae18d89a71175abe4c945b6abc4234e",
+      "sha256": "e7026940a93440293b3437131ea0c186afe495346528e283d2d964e11572ff12",
       "executable": false
     },
     "web/src/views/SearchView.vue": {
@@ -1468,7 +1468,7 @@
     },
     "web/src/views/SetupView.vue": {
       "source": "web/src/views/SetupView.vue",
-      "sha256": "9a0e2bdeea83be912319dd7f641c1ae26e5c61e30eb52175c2d03573fc7903c1",
+      "sha256": "c45524baa8740bdfd68c05683b0e90cd5a46c011168275da6a023f42de46b445",
       "executable": false
     },
     "web/test/admin-custom-path.test.ts": {
@@ -1488,7 +1488,7 @@
     },
     "web/test/admin-layout.test.ts": {
       "source": "web/test/admin-layout.test.ts",
-      "sha256": "a85a3fa42b5dae3d6aae734b1597226b8a458f1919c00436bb58889f66fb704e",
+      "sha256": "0c20058a29f9c5e42a74d6831167de40393de80f7693ddc7252515069c73871a",
       "executable": false
     },
     "web/test/admin-login-layout.test.ts": {
@@ -1671,6 +1671,11 @@
       "sha256": "581176741461938ef4a81a22fb8d56852d09571e2c787d9e76fdbaaeb4f5e4ee",
       "executable": false
     },
+    "web/test/form-validation-capsule.test.ts": {
+      "source": "web/test/form-validation-capsule.test.ts",
+      "sha256": "ef24e4f3de72997e8ea60a3b04889b08168f84496695b94870e964c97542c4d1",
+      "executable": false
+    },
     "web/test/human-check-layout.test.ts": {
       "source": "web/test/human-check-layout.test.ts",
       "sha256": "cf447d8bb31d58ed9819f9296ef00815cdf7de4633f43d4a76176a69a4636d25",
@@ -1713,7 +1718,7 @@
     },
     "web/test/local-fluid-workspace.test.ts": {
       "source": "web/test/local-fluid-workspace.test.ts",
-      "sha256": "a36f09c41160c2da000ec8a3215f44edbf996552a90f19af57cbd3ebe3cc4984",
+      "sha256": "8143ea8d3ec2284bb6ed1faf527828e8228b9d523ff888910153dabeaf69ed67",
       "executable": false
     },
     "web/test/login-layout.test.ts": {
@@ -1733,7 +1738,7 @@
     },
     "web/test/mail-menu-motion.test.ts": {
       "source": "web/test/mail-menu-motion.test.ts",
-      "sha256": "4ca5978f1a3ebb215f451f20a70120dec364767b931e9fd5570de0ffa8366d4b",
+      "sha256": "0d6bd070ed7c6f21e64acda0ef7b18335203a6ba29becdd4511fdd320cee0475",
       "executable": false
     },
     "web/test/mail-row-visibility.test.ts": {
@@ -1788,7 +1793,7 @@
     },
     "web/test/notification-display-entry-phase5.test.ts": {
       "source": "web/test/notification-display-entry-phase5.test.ts",
-      "sha256": "9bd41bc3eafb2b2b819baa5276089122834b1cd26525bc2cc7758278dd6303c3",
+      "sha256": "468ba460b1683ed2b9e72d76340ef30a7b06f5a27ebdcb3ffd8e289dd37c124c",
       "executable": false
     },
     "web/test/notification-display-gap-phase3.test.ts": {

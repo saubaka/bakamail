@@ -92,23 +92,28 @@ test("自建日历按周一排列，正确处理闰年与跨月日期", () => {
   assert.equal(calendarDays(2026, 8)[0], null); assert.equal(calendarDays(2026, 8)[1], "2026-09-01");
   assert.equal(calendarDays(2026, 11).at(-1), "2026-12-31");
 });
-test("主题内联校验保留原生校验阻断，关联错误说明，修正后清理且不影响已有 ARIA", async () => {
+test("主题校验保留原生阻断，走原生胶囊通知且不向表单插入节点，修正后清理且不影响已有 ARIA", async () => {
   const previous = globalThis.document; const listeners = new Map<string, (event: unknown) => void>();
-  let removed = 0; let inserted = 0; let focused = 0; let prevented = 0;
+  let inserted = 0; let focused = 0; let prevented = 0;
+  const reported: string[] = [];
   const attributes = new Map<string, string>([["aria-describedby", "original-help"]]);
-  const input = { closest: () => ({}), after() { inserted++; }, getAttribute: (key: string) => attributes.get(key) ?? null,
+  const labelNode = { textContent: "账号名" };
+  const input = { tagName: "INPUT", closest: (selector: string) => (selector === "label" ? { querySelector: () => labelNode } : {}),
+    after() { inserted++; }, getAttribute: (key: string) => attributes.get(key) ?? null,
     setAttribute: (key: string, value: string) => attributes.set(key, value), removeAttribute: (key: string) => attributes.delete(key),
     validity: { valueMissing: true, valid: false }, validationMessage: "", classList: { contains: () => false }, isConnected: true, focus() { focused++; } };
   globalThis.document = { addEventListener: (name: string, listener: (event: unknown) => void) => listeners.set(name, listener),
-    createElement: () => ({ className: "", id: "", textContent: "", setAttribute() {}, remove() { removed++; } }) } as unknown as Document;
+    removeEventListener() {} } as unknown as Document;
   try {
-    initializeThemeValidation();
+    initializeThemeValidation((message) => { reported.push(message); });
     const event = { target: input, preventDefault() { prevented++; } };
-    listeners.get("invalid")!(event); listeners.get("invalid")!(event); await Promise.resolve();
-    assert.equal(prevented, 2); assert.equal(inserted, 1); assert.equal(focused, 1); assert.equal(attributes.get("aria-invalid"), "true");
-    assert.match(attributes.get("aria-describedby")!, /^original-help themed-validation-/);
+    listeners.get("invalid")!(event); listeners.get("invalid")!(event); await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(prevented, 2); assert.equal(inserted, 0); assert.equal(focused, 1);
+    assert.deepEqual(reported, ["请填写账号名"]);
+    assert.equal(attributes.get("aria-invalid"), "true");
+    assert.equal(attributes.get("aria-describedby"), "original-help");
     input.validity.valid = true; listeners.get("input")!(event);
-    assert.equal(removed, 1); assert.equal(attributes.get("aria-describedby"), "original-help"); assert.equal(attributes.has("aria-invalid"), false);
+    assert.equal(attributes.get("aria-describedby"), "original-help"); assert.equal(attributes.has("aria-invalid"), false);
   } finally { globalThis.document = previous; }
 });
 test("所有下拉框和日期输入都接入自建控件，附件入口与 checkbox 使用主题样式", () => {

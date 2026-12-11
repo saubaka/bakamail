@@ -32,7 +32,6 @@ dialog.baka-confirm-dialog[open] { display: block; grid-template-columns: none; 
 .dialog-actions { justify-content: flex-end; margin-top: 18px; }
 .dialog-required-hint { margin: 0; padding: 10px 12px; border-radius: var(--r-m); background: var(--surface-2); color: var(--ink-2); font-size: 12.5px; }
 .dialog-required-hint strong { color: var(--ink); }
-.dialog-problem { margin: 0; color: var(--bad-ink); font-size: 12.5px; line-height: 1.6; }
 .baka-confirm-dialog.is-danger .modal__header h2 { color: var(--ink); }
 .baka-confirm-dialog.is-danger .eyebrow { color: var(--bad-ink); }
 @keyframes ui-leave { to { opacity: 0; transform: translateY(-6px) scale(.97); filter: blur(4px); } }

@@ -1,6 +1,8 @@
 import type { ObjectDirective } from "vue";
+import { notify } from "./notifications.ts";
 
 type NativeControl = HTMLSelectElement | HTMLInputElement;
+type ValidatableControl = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 type Controller = { sync(): void; destroy(): void };
 const controls = new WeakMap<NativeControl, Controller>();
 let nextId = 0;
@@ -191,42 +193,124 @@ export const themedControlDirective: ObjectDirective<NativeControl> = {
   beforeUnmount(native) { controls.get(native)?.destroy(); controls.delete(native); },
 };
 
-export function initializeThemeValidation(): void {
-  const errors = new WeakMap<HTMLInputElement, { node: HTMLSpanElement; previous: string | null }>();
-  let focusing = false;
-  function clear(input: HTMLInputElement) {
-    const error = errors.get(input); if (!error) return;
-    const root = document.documentElement;
-    const still = !root || typeof matchMedia !== "function" || root.dataset.motion === "reduce" || root.dataset.performance === "low" || matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (still) error.node.remove(); else { error.node.classList.add("is-leaving"); setTimeout(() => error.node.remove(), 220); }
-    errors.delete(input);
-    const descriptions = (input.getAttribute("aria-describedby") ?? "").split(/\s+/).filter(id => id && id !== error.node.id);
-    if (descriptions.length) input.setAttribute("aria-describedby", descriptions.join(" ")); else input.removeAttribute("aria-describedby");
-    if (error.previous === null) input.removeAttribute("aria-invalid"); else input.setAttribute("aria-invalid", error.previous);
+function fieldLabel(control: ValidatableControl): string {
+  const raw = control.closest?.("label")?.querySelector<HTMLElement>(".field__label")?.textContent
+    ?? control.closest?.(".field")?.querySelector<HTMLElement>(".field__label")?.textContent
+    ?? control.labels?.[0]?.textContent
+    ?? control.getAttribute?.("aria-label")
+    ?? "";
+  return raw.trim().replace(/（多个[^）]*）$/, "").trim();
+}
+
+export function describeValidationError(control: ValidatableControl): string {
+  const validity = control.validity;
+  const label = fieldLabel(control);
+  const isSelect = control.tagName === "SELECT";
+  if (validity?.customError) return control.validationMessage || (label ? `${label}填写有误` : "请检查填写内容");
+  if (validity?.valueMissing) return label ? `${isSelect ? "请选择" : "请填写"}${label}` : (isSelect ? "请选择这一项" : "请填写这一项");
+  if (validity?.typeMismatch) {
+    const type = (control as HTMLInputElement).type;
+    if (type === "email") return label ? `${label}格式不正确` : "邮箱地址格式不正确";
+    if (type === "url") return label ? `${label}格式不正确` : "网址格式不正确";
+    return label ? `${label}格式不正确` : "请检查填写格式";
   }
-  document.addEventListener("invalid", event => {
-    const input = event.target as HTMLInputElement;
-    if (!input.closest("#app")) return;
+  if (validity?.badInput) {
+    return (control as HTMLInputElement).type === "number"
+      ? (label ? `${label}请填写有效数字` : "请填写有效数字")
+      : (label ? `${label}格式不正确` : "请检查填写内容");
+  }
+  if (validity?.rangeUnderflow) {
+    const min = (control as HTMLInputElement).min;
+    return min ? (label ? `${label}不能小于 ${min}` : `不能小于 ${min}`) : (label ? `${label}数值过小` : "数值过小");
+  }
+  if (validity?.rangeOverflow) {
+    const max = (control as HTMLInputElement).max;
+    return max ? (label ? `${label}不能大于 ${max}` : `不能大于 ${max}`) : (label ? `${label}数值过大` : "数值过大");
+  }
+  if (validity?.stepMismatch) return label ? `${label}请填写整数` : "请填写整数";
+  if (validity?.tooShort) {
+    const minLength = (control as HTMLInputElement).minLength;
+    return minLength > 0 ? (label ? `${label}至少需要 ${minLength} 个字符` : `至少需要 ${minLength} 个字符`) : (label ? `${label}内容过短` : "填写内容过短");
+  }
+  if (validity?.tooLong) {
+    const maxLength = (control as HTMLInputElement).maxLength;
+    return maxLength > 0 ? (label ? `${label}最多 ${maxLength} 个字符` : `最多 ${maxLength} 个字符`) : (label ? `${label}内容过长` : "填写内容过长");
+  }
+  if (validity?.patternMismatch) return label ? `${label}格式不正确` : "请检查填写格式";
+  return control.validationMessage || (label ? `请检查${label}` : "请检查填写内容");
+}
+
+export function summarizeValidationErrors(controls: readonly ValidatableControl[]): string {
+  const unique = controls.filter((item, index) => controls.indexOf(item) === index);
+  if (!unique.length) return "";
+  if (unique.length === 1) return describeValidationError(unique[0]!);
+  if (unique.every((item) => item.validity?.valueMissing)) {
+    const labels = unique.map(fieldLabel).filter((text, index, list) => Boolean(text) && list.indexOf(text) === index);
+    if (labels.length >= 2 && labels.length <= 3) return `请填写${labels.join("、")}`;
+    if (labels.length > 3) return `请先填写${labels[0]}、${labels[1]}等 ${unique.length} 项必填内容`;
+  }
+  return describeValidationError(unique[0]!);
+}
+
+export function initializeThemeValidation(report: (message: string) => void = (message) => { notify(message, "error"); }): () => void {
+  const invalidStates = new WeakMap<ValidatableControl, { previous: string | null }>();
+  const pending: ValidatableControl[] = [];
+  let timer: ReturnType<typeof setTimeout> | null = null;
+
+  function clear(control: ValidatableControl) {
+    const state = invalidStates.get(control);
+    if (!state) return;
+    invalidStates.delete(control);
+    if (state.previous === null) control.removeAttribute("aria-invalid");
+    else control.setAttribute("aria-invalid", state.previous);
+  }
+
+  function flush() {
+    timer = null;
+    const batch = pending.splice(0).filter((item) => item.isConnected !== false);
+    if (!batch.length) return;
+    const first = batch[0]!;
+    const target = first.classList?.contains("themed-native-state")
+      ? first.parentElement?.querySelector<HTMLButtonElement>(".themed-control")
+      : first;
+    target?.focus?.();
+    const message = summarizeValidationErrors(batch);
+    if (message) report(message);
+  }
+
+  function onInvalid(event: Event) {
+    const control = event.target as ValidatableControl;
+    if (!control?.closest?.("#app")) return;
     event.preventDefault();
-    if (!errors.has(input)) {
-      const node = document.createElement("span"); node.className = "themed-field-error"; node.id = `themed-validation-${++nextId}`; node.setAttribute("role", "alert");
-      errors.set(input, { node, previous: input.getAttribute("aria-invalid") });
-      input.after(node);
-      input.setAttribute("aria-describedby", `${input.getAttribute("aria-describedby") ?? ""} ${node.id}`.trim());
-      input.setAttribute("aria-invalid", "true");
+    if (!invalidStates.has(control)) {
+      invalidStates.set(control, { previous: control.getAttribute("aria-invalid") });
+      control.setAttribute("aria-invalid", "true");
     }
-    errors.get(input)!.node.textContent = input.validity.valueMissing ? "请填写这一项" : input.validationMessage || "请检查填写内容";
-    if (!focusing) {
-      focusing = true;
-      queueMicrotask(() => {
-        focusing = false;
-        const target = input.classList.contains("themed-native-state") ? input.parentElement?.querySelector<HTMLButtonElement>(".themed-control") : input;
-        if (input.isConnected) target?.focus();
-      });
-    }
-  }, true);
-  for (const type of ["input", "change"]) document.addEventListener(type, event => {
-    const input = event.target as HTMLInputElement;
-    if (input.validity?.valid) clear(input);
-  });
+    if (!pending.includes(control)) pending.push(control);
+    if (timer === null) timer = setTimeout(flush, 0);
+  }
+
+  function onUpdate(event: Event) {
+    const control = event.target as ValidatableControl;
+    if (control?.validity?.valid) clear(control);
+  }
+
+  function onReset(event: Event) {
+    const form = event.target as HTMLFormElement | null;
+    if (!form || !("elements" in form) || !form.elements) return;
+    for (const element of Array.from(form.elements)) clear(element as ValidatableControl);
+  }
+
+  document.addEventListener("invalid", onInvalid, true);
+  document.addEventListener("input", onUpdate);
+  document.addEventListener("change", onUpdate);
+  document.addEventListener("reset", onReset, true);
+  return () => {
+    if (timer !== null) { clearTimeout(timer); timer = null; }
+    pending.length = 0;
+    document.removeEventListener?.("invalid", onInvalid, true);
+    document.removeEventListener?.("input", onUpdate);
+    document.removeEventListener?.("change", onUpdate);
+    document.removeEventListener?.("reset", onReset, true);
+  };
 }

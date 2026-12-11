@@ -212,7 +212,6 @@
 .appearance-actions .button { white-space: normal; }
 .appearance-save-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
 .appearance-save-row .appearance-help { flex: 1 1 240px; margin: 0; }
-.appearance-state { color: var(--bad-ink); font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
 .appearance-preview { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); }
 .appearance-form .appearance-motion { margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--line); }
 .appearance-display .appearance-type:last-child .appearance-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
