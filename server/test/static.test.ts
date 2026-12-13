@@ -24,14 +24,15 @@ test("静态资源路径识别：带扩展名的走资源分支", () => {
 });
 
 test("静态资源路径识别：前端路由不当作资源", () => {
-  for (const path of ["/", "/login", "/mail", "/register", "/bakaadmin", "/bakaadmin/overview"]) {
+  for (const path of ["/", "/login", "/mail", "/register", "/admin", "/admin/overview"]) {
     assert.equal(looksLikeAssetPath(path), false, `${path} 应判定为前端路由`);
   }
 });
 
-test("旧后台地址在静态资源与 SPA 回退之前返回无指引的 404", async () => {
+test("已退役的 /bakaadmin 直接返回无指引的 404；/admin 未登录返回 404、已授权管理员返回 200", async () => {
+  const { createTestAdminSession, createTestMailboxSession } = await import("./support/admin-session.ts");
   const app = createApp({ bootstrapAdmin: false, log: () => undefined });
-  for (const path of ["/admin", "/admin/", "/admin/login", "/admin/overview", "/ADMIN/accounts", "/%61dmin/login", "/admin/old.js"]) {
+  for (const path of ["/bakaadmin", "/bakaadmin/", "/bakaadmin/login", "/bakaadmin/overview", "/BAKAADMIN/accounts", "/%62akaadmin/login", "/bakaadmin/old.js"]) {
     const response = await request(app).get(path);
     assert.equal(response.status, 404, path);
     assert.equal(response.headers["location"], undefined);
@@ -41,9 +42,18 @@ test("旧后台地址在静态资源与 SPA 回退之前返回无指引的 404",
   }
   assert.equal((await request(app).get("/api/admin/auth/me")).status, 401);
   if (existsSync(join(projectRoot, "web", "dist", "index.html"))) {
-    const entry = await request(app).get("/bakaadmin");
-    assert.equal(entry.status, 404);
-    assert.match(entry.text, /<div id="app"><\/div>/);
+    const anon = await request(app).get("/admin/overview");
+    assert.equal(anon.status, 404);
+    assert.match(anon.text, /<div id="app"><\/div>/);
+
+    const plain = createTestMailboxSession({ mailbox: "plain@example.test" });
+    const denied = await request(app).get("/admin/overview").set("Cookie", plain.cookie);
+    assert.equal(denied.status, 404);
+
+    const admin = createTestAdminSession({ username: "static_admin", role: "superadmin" });
+    const allowed = await request(app).get("/admin/overview").set("Cookie", admin.cookie);
+    assert.equal(allowed.status, 200);
+    assert.match(allowed.text, /<div id="app"><\/div>/);
   }
 });
 

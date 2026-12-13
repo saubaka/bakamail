@@ -1,11 +1,10 @@
 import type { Response } from "express";
 import { sendJson } from "../http/kit.ts";
 import { isIdentityBlocked, loginLimitState, recordLoginAttempt } from "./rateLimit.ts";
-import { verifyHumanCheck } from "./humanCheck.ts";
 import { checkPublicHuman } from "./publicHuman.ts";
 import { rejectBudget } from "./abuse.ts";
 
-export async function admitLogin(scope: "mail-login" | "admin-login", identity: string, account: string,
+export async function admitLogin(scope: "mail-login", identity: string, account: string,
   budgetIdentity: string, nonce: string, answer: string, response: Response, remoteIp = ""): Promise<boolean> {
   if (isIdentityBlocked(identity)) {
     sendJson(response, 403, { ok: false, code: "source_blocked", data: null, error: "该来源已被禁止登录，请联系管理员" }); return false;
@@ -17,17 +16,12 @@ export async function admitLogin(scope: "mail-login" | "admin-login", identity: 
       data: { requireHuman: state.requireHuman, retryAfterSeconds: state.retryAfterSeconds } }); return false;
   }
   if (!state.requireHuman) return true;
-  let passed: boolean;
-  if (scope === "admin-login") passed = verifyHumanCheck(scope, identity, nonce, answer, budgetIdentity);
-  else {
-    const result = await checkPublicHuman("login", scope, identity, nonce, answer, budgetIdentity, remoteIp);
-    if (result === "unavailable") {
-      sendJson(response, 503, { ok: false, code: "human_unavailable", error: "人机验证服务暂时不可用，请稍后再试", data: { requireHuman: true, retryAfterSeconds: 0 } });
-      return false;
-    }
-    passed = result === "ok";
+  const result = await checkPublicHuman("login", scope, identity, nonce, answer, budgetIdentity, remoteIp);
+  if (result === "unavailable") {
+    sendJson(response, 503, { ok: false, code: "human_unavailable", error: "人机验证服务暂时不可用，请稍后再试", data: { requireHuman: true, retryAfterSeconds: 0 } });
+    return false;
   }
-  if (passed) return true;
+  if (result === "ok") return true;
   recordLoginAttempt(scope, identity, account, false, nonce ? "human" : "human-required");
   response.setHeader("retry-after", "0");
   sendJson(response, 429, { ok: false, code: "human_required", error: "请完成新的人机验证后再试",

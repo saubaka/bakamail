@@ -44,6 +44,6 @@ test('弹窗具有留白/内部滚动，读取提示与重试在胶囊内，未�
 });
 test('异步错误反馈全面接入胶囊，必要的字段校验和危险操作确认不被移除',()=>{
   for(const view of ['Login','Register','PasswordReset','Search','Drafts','Contacts','Settings'])assert.match(source(`views/${view}View.vue`),/v-capsule-notice/);
-  for(const view of ['Accounts','Admins','AdminLogin','Invites','Security','System','MailOps'])assert.match(source(`views/admin/${view}View.vue`),/v-capsule-notice/);
+  for(const view of ['Accounts','Admins','Invites','Security','System','MailOps'])assert.match(source(`views/admin/${view}View.vue`),/v-capsule-notice/);
   const notice=source('notifications.ts');assert.match(notice,/body.inert = index > 0/);assert.match(notice,/action.disabled = true/);assert.match(notice,/region.showPopover/);assert.match(source('components/BakaDialog.vue'),/requiredText/);
 });

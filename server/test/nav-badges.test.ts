@@ -17,22 +17,12 @@ process.env.BOOTSTRAP_ADMIN_PASSWORD = "isolated-test-only-2026";
 const { createApp } = await import("../src/app.ts");
 const { default: request } = await import("./support/loopback-request.ts");
 const { db, setSetting } = await import("../src/db.ts");
-const { createAdmin } = await import("../src/admin/accounts.ts");
 const { pendingPasswordResets, railBadges } = await import("../src/admin/navBadges.ts");
 const { recordLoginAttempt } = await import("../src/security/rateLimit.ts");
-const app = createApp({ log: () => undefined });
-assert.equal(createAdmin("badge-auditor", "auditor-pass-2026-xx", "auditor").ok, true);
-
-let counter = 0;
-async function login(username: string, password: string) {
-  const source = `203.0.113.${150 + (counter += 1)}`;
-  const agent = request.agent(app);
-  const challenge = await agent.get("/api/admin/human-check").set("x-real-ip", source);
-  const signed = await agent.post("/api/admin/auth/login").set("x-real-ip", source)
-    .send({ username, password, humanNonce: challenge.body.data.nonce, humanAnswer: "ABCD" });
-  assert.equal(signed.status, 200);
-  return agent;
-}
+const { createTestAdminSession } = await import("./support/admin-session.ts");
+const app = createApp({ bootstrapAdmin: false, log: () => undefined });
+const rootSession = createTestAdminSession({ username: "badge-root", role: "superadmin" });
+const auditorSession = createTestAdminSession({ username: "badge-auditor", role: "auditor" });
 const audit = (action: string, target: string, at: string) =>
   db.prepare("insert into audit_logs (actor_type, actor, action, target_type, target_id, summary, created_at) values ('x','x',?,'mailbox',?,'',?)").run(action, target, at);
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
@@ -40,8 +30,7 @@ const DAY = 24 * 60 * 60_000;
 
 test("没有任何待处理事项时不返回角标；未登录一律 401", async () => {
   assert.equal((await request(app).get("/api/admin/nav-badges")).status, 401);
-  const agent = await login("badge-root", "isolated-test-only-2026");
-  const reply = await agent.get("/api/admin/nav-badges");
+  const reply = await request(app).get("/api/admin/nav-badges").set("Cookie", rootSession.cookie);
   assert.equal(reply.status, 200);
   assert.deepEqual(reply.body.data, {});
 });
@@ -64,10 +53,8 @@ test("待处理重置申请：同一邮箱只算一次，管理员之后重置�
 
 test("角标数字上限 99；三种角色都有账号读取权限所以都能看到，没有任何权限的角色什么也看不到", async () => {
   for (let i = 0; i < 130; i += 1) audit("mailbox.password-reset-request", `user${i}`, ago(1000 + i));
-  const root = await login("badge-root", "isolated-test-only-2026");
-  assert.equal((await root.get("/api/admin/nav-badges")).body.data.accounts, 99);
-  const auditor = await login("badge-auditor", "auditor-pass-2026-xx");
-  assert.equal((await auditor.get("/api/admin/nav-badges")).body.data.accounts, 99);
+  assert.equal((await request(app).get("/api/admin/nav-badges").set("Cookie", rootSession.cookie)).body.data.accounts, 99);
+  assert.equal((await request(app).get("/api/admin/nav-badges").set("Cookie", auditorSession.cookie)).body.data.accounts, 99);
   assert.deepEqual(railBadges("nobody" as never), {});
 });
 

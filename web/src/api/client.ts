@@ -69,11 +69,12 @@ export function apiQuery(path: string, values: Record<string, QueryValue>): stri
   const encoded = query.toString();
   return encoded ? `${path}?${encoded}` : path;
 }
-const csrfTokens = { mail: "", admin: "" };
+let csrfToken = "";
 const apiBase = "https://bakamail.invalid";
 
 export function setCsrfToken(token: string, scope: "mail" | "admin" = "mail"): void {
-  csrfTokens[scope] = token;
+  if (scope === "admin" && !token) return;
+  csrfToken = token;
 }
 
 export function assertApiPath(path: string): void {
@@ -90,10 +91,9 @@ function newRequestId(): string {
   return globalThis.crypto?.randomUUID?.() ?? `web-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-function requestHeaders(path: string, method: string, hasBody: boolean, requestId: string): Record<string, string> {
+function requestHeaders(_path: string, method: string, hasBody: boolean, requestId: string): Record<string, string> {
   const headers: Record<string, string> = { "x-request-id": requestId };
   if (hasBody) headers["content-type"] = "application/json";
-  const csrfToken = path.startsWith("/api/admin/") ? csrfTokens.admin : csrfTokens.mail;
   if (csrfToken && method !== "GET" && method !== "HEAD") headers["x-csrf-token"] = csrfToken;
   return headers;
 }

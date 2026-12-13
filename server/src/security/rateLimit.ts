@@ -110,19 +110,13 @@ export type LimitState = {
   accountFailures: number;
 };
 
-export function limitWindowMs(scope: LoginScope = "mail-login"): number {
-  const minutes = Math.min(
-    180,
-    Math.max(1, scope === "admin-login" ? getIntSetting("admin_login_lock_minutes", config.security.adminLoginLockMinutes) : getIntSetting("login_lock_minutes", config.security.loginLockMinutes)),
-  );
+export function limitWindowMs(_scope: LoginScope = "mail-login"): number {
+  const minutes = Math.min(180, Math.max(1, getIntSetting("login_lock_minutes", config.security.loginLockMinutes)));
   return minutes * 60_000;
 }
 
-export function failureLimit(scope: LoginScope = "mail-login"): number {
-  return Math.min(
-    20,
-    Math.max(3, scope === "admin-login" ? getIntSetting("admin_login_max_failures", config.security.adminLoginMaxFailures) : getIntSetting("login_max_failures", config.security.loginMaxFailures)),
-  );
+export function failureLimit(_scope: LoginScope = "mail-login"): number {
+  return Math.min(20, Math.max(3, getIntSetting("login_max_failures", config.security.loginMaxFailures)));
 }
 
 export function loginLimitState(scope: LoginScope, identityHash: string, account = ""): LimitState {
@@ -146,7 +140,7 @@ export function loginLimitState(scope: LoginScope, identityHash: string, account
     .get(scope, fingerprint(`account:${scope}`, account.trim().toLowerCase()), new Date(now - windowMs).toISOString()) as { n: number } : { n: 0 };
   const retryAfterSeconds = Math.max(0, Math.ceil((until - now) / 1000));
   return { limited: retryAfterSeconds > 0, failures, limit, retryAfterSeconds,
-    requireHuman: scope === "admin-login" || failures >= 3 || risk.n >= 3, accountFailures: risk.n };
+    requireHuman: failures >= 3 || risk.n >= 3, accountFailures: risk.n };
 }
 
 export function isIdentityBlocked(identityHash: string): boolean {

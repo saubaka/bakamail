@@ -34,22 +34,25 @@ const { createMailSession, findMailSession, MAIL_COOKIE } = await import("../src
 const { MailboxSession, TrashUnavailableError } = await import("../src/mail/session.ts");
 const { putSession, getSession, dropSession } = await import("../src/mail/registry.ts");
 const { default: request } = await import("./support/loopback-request.ts");
+const { createTestAdminSession, createTestMailboxSession } = await import("./support/admin-session.ts");
 const { default: nodemailer } = await import("nodemailer");
 const { db, setSetting } = await import("../src/db.ts");
 const { fingerprint } = await import("../src/security/identity.ts");
 const { recordLoginAttempt, blockIdentity, unblockIdentity, failureCount, globalFailureCount } = await import("../src/security/rateLimit.ts");
 
-const app = createApp({ bootstrapAdmin: true, log: () => undefined });
+const app = createApp({ bootstrapAdmin: false, log: () => undefined });
 test.afterEach(() => db.exec("delete from security_budgets"));
-const admin = request.agent(app);
+const rootAdminSession = createTestAdminSession({ username: "admin", role: "superadmin" });
+const asSession = (cookie: string) => ({
+  get: (path: string) => request(app).get(path).set("Cookie", cookie),
+  post: (path: string) => request(app).post(path).set("Cookie", cookie),
+  patch: (path: string) => request(app).patch(path).set("Cookie", cookie),
+  delete: (path: string) => request(app).delete(path).set("Cookie", cookie),
+});
+const admin = asSession(rootAdminSession.cookie);
 const user = request.agent(app);
 
-let adminCsrf = "";
-async function adminLoginBody(username: string, password: string) {
-  const challenge = await request(app).get("/api/admin/human-check");
-  assert.equal(challenge.status, 200);
-  return { username, password, humanNonce: challenge.body.data.nonce, humanAnswer: "ABCD" };
-}
+let adminCsrf = rootAdminSession.csrf;
 const contractSession = createMailSession("contract@example.test", "test-fingerprint", "api-test");
 const mockMailbox = new MailboxSession(contractSession.id, "contract@example.test", "not-used");
 const folderRows = [
@@ -401,20 +404,19 @@ test("发送未确认标记随本人草稿保存和读回，不暴露给其他�
   await mailRequest("delete", `/api/drafts/${id}`);
 });
 
-test("后台登录成功并拿到权限清单", async () => {
-  const response = await admin
-    .post("/api/admin/auth/login")
-    .send(await adminLoginBody("admin", "baka-mail-test-2026"));
+test("已绑定 Baka ID 的管理员通过统一会话进入后台并拿到权限清单", async () => {
+  const response = await admin.get("/api/admin/auth/me");
   assert.equal(response.status, 200);
   assert.equal(response.body.data.role, "superadmin");
   assert.ok(response.body.data.permissions.includes("*"));
+  assert.equal(response.body.data.mailbox, rootAdminSession.mailbox);
   adminCsrf = response.body.data.csrfToken;
   assert.ok(adminCsrf.length > 10);
 });
 
 test("邮局日志经后台鉴权、严格参数和快照校验返回，不把故障报成空日志", async () => {
   assert.equal((await request(app).get("/api/admin/logs/mail")).status, 401);
-  assert.equal((await mailRequest("get", "/api/admin/logs/mail")).status, 401);
+  assert.equal((await mailRequest("get", "/api/admin/logs/mail")).status, 403);
   assert.equal((await admin.get("/api/admin/logs/mail?lines=NaN")).status, 400);
   assert.equal((await admin.get("/api/admin/logs/mail?lines=100&lines=200")).status, 400);
   const missing = await admin.get("/api/admin/logs/mail");
@@ -434,16 +436,10 @@ test("邮局日志经后台鉴权、严格参数和快照校验返回，不把�
   assert.equal((await admin.get("/api/admin/logs/mail")).status, 502);
 });
 
-test("后台登录失败不泄露账号是否存在", async () => {
-  const unknown = await request(app)
-    .post("/api/admin/auth/login")
-    .send(await adminLoginBody("no-such-admin", "whatever-long"));
-  const wrongPassword = await request(app)
-    .post("/api/admin/auth/login")
-    .send(await adminLoginBody("admin", "definitely-wrong"));
-  assert.equal(unknown.status, 401);
-  assert.equal(wrongPassword.status, 401);
-  assert.equal(unknown.body.error, wrongPassword.body.error);
+test("独立后台登录接口已彻底移除，未绑定管理员身份的普通邮箱返回 403", async () => {
+  assert.equal((await request(app).post("/api/admin/auth/login").send({})).status, 401);
+  assert.equal((await admin.post("/api/admin/auth/login").set("x-csrf-token", adminCsrf).send({})).status, 404);
+  assert.equal((await mailRequest("get", "/api/admin/auth/me")).status, 403);
 });
 
 test("缺少 CSRF 令牌的写操作被拒绝", async () => {
@@ -498,11 +494,13 @@ test("管理员可列出并解封匿名来源，操作留有审计记录", async
 test("强制下线只影响目标会话，在线列表不再显示它", async () => {
   const before = await admin.get("/api/admin/sessions");
   const existing = new Set((before.body.data.sessions as { id: string }[]).map((row) => row.id));
-  const anotherAdmin = request.agent(app);
-  const login = await anotherAdmin
-    .post("/api/admin/auth/login")
-    .send(await adminLoginBody("admin", "baka-mail-test-2026"));
-  assert.equal(login.status, 200);
+  const secondSession = createTestAdminSession({
+    username: "admin",
+    sub: rootAdminSession.sub,
+    mailbox: rootAdminSession.mailbox,
+    role: "superadmin",
+  });
+  const anotherAdmin = asSession(secondSession.cookie);
   const during = await admin.get("/api/admin/sessions");
   const target = (during.body.data.sessions as { id: string }[]).find((row) => !existing.has(row.id));
   assert.ok(target);
@@ -821,19 +819,23 @@ test("真实连接拒绝重复登录均返回 503，不误计密码失败、不�
   assert.ok(rows.every((row) => row.reason === "mail-unavailable"));
 });
 
+let operatorSessionHandle!: ReturnType<typeof createTestMailboxSession>;
+
 test("审计员角色不能执行写操作", async () => {
+  const watcherMail = createTestMailboxSession({
+    mailbox: "watcher@example.test",
+    sub: "sub_watcher_01",
+    username: "watcher",
+    displayName: "Watcher",
+  });
   const created = await admin
     .post("/api/admin/admins")
     .set("x-csrf-token", adminCsrf)
-    .send({ username: "watcher", password: "watcher-pass-2026", role: "auditor" });
+    .send({ mailbox: watcherMail.mailbox, role: "auditor" });
   assert.equal(created.status, 200);
 
-  const watcher = request.agent(app);
-  const login = await watcher
-    .post("/api/admin/auth/login")
-    .send(await adminLoginBody("watcher", "watcher-pass-2026"));
-  assert.equal(login.status, 200);
-  const watcherCsrf = login.body.data.csrfToken as string;
+  const watcher = asSession(watcherMail.cookie);
+  const watcherCsrf = watcherMail.csrf;
 
   const read = await watcher.get("/api/admin/audit-logs");
   assert.equal(read.status, 200);
@@ -853,18 +855,22 @@ test("审计员角色不能执行写操作", async () => {
 });
 
 test("普通管理员可管理邮箱但不能创建超级管理员", async () => {
+  operatorSessionHandle = createTestMailboxSession({
+    mailbox: "operator@example.test",
+    sub: "sub_operator_01",
+    username: "operator",
+    displayName: "Operator",
+  });
   const created = await admin
     .post("/api/admin/admins")
     .set("x-csrf-token", adminCsrf)
-    .send({ username: "operator", password: "operator-pass-2026", role: "admin" });
+    .send({ mailbox: operatorSessionHandle.mailbox, role: "admin" });
   assert.equal(created.status, 200);
 
-  const operator = request.agent(app);
-  const login = await operator
-    .post("/api/admin/auth/login")
-    .send(await adminLoginBody("operator", "operator-pass-2026"));
-  assert.equal(login.status, 200);
-  const permissions = login.body.data.permissions as string[];
+  const operator = asSession(operatorSessionHandle.cookie);
+  const me = await operator.get("/api/admin/auth/me");
+  assert.equal(me.status, 200);
+  const permissions = me.body.data.permissions as string[];
   assert.ok(permissions.includes("mail.account.write"));
   assert.ok(!permissions.includes("system.admin.write"));
 
@@ -874,12 +880,12 @@ test("普通管理员可管理邮箱但不能创建超级管理员", async () =>
   assert.equal(adminList.status, 403);
   const promotion = await operator
     .post("/api/admin/admins")
-    .set("x-csrf-token", login.body.data.csrfToken as string)
-    .send({ username: "rogue-owner", password: "rogue-owner-pass-2026", role: "superadmin" });
+    .set("x-csrf-token", operatorSessionHandle.csrf)
+    .send({ mailbox: "rogue@example.test", role: "superadmin" });
   assert.equal(promotion.status, 403);
 });
 
-test("被禁用的管理员登录与未知账号使用相同错误", async () => {
+test("被禁用的管理员立即失去后台权限，邮箱会话仍保持正常", async () => {
   const listed = await admin.get("/api/admin/admins");
   const operator = (listed.body.data.admins as { id: number; username: string }[]).find(
     (entry) => entry.username === "operator",
@@ -891,15 +897,11 @@ test("被禁用的管理员登录与未知账号使用相同错误", async () =>
     .send({ active: false });
   assert.equal(disabled.status, 200);
 
-  const disabledLogin = await request(app)
-    .post("/api/admin/auth/login")
-    .send(await adminLoginBody("operator", "operator-pass-2026"));
-  const unknownLogin = await request(app)
-    .post("/api/admin/auth/login")
-    .send(await adminLoginBody("no-such-operator", "operator-pass-2026"));
-  assert.equal(disabledLogin.status, 401);
-  assert.equal(unknownLogin.status, 401);
-  assert.equal(disabledLogin.body.error, unknownLogin.body.error);
+  const op = asSession(operatorSessionHandle.cookie);
+  assert.equal((await op.get("/api/admin/auth/me")).status, 403);
+  const mailMe = await op.get("/api/auth/me");
+  assert.equal(mailMe.status, 200);
+  assert.equal(mailMe.body.data.admin, null);
 });
 
 test("不能停用或降权最后一个超级管理员", async () => {
@@ -931,7 +933,7 @@ test("管理员更新先完整校验再写入，未知角色被拒绝", async ()
   const invalid = await admin
     .patch(`/api/admin/admins/${watcher.id}`)
     .set("x-csrf-token", adminCsrf)
-    .send({ role: "owner", password: "123" });
+    .send({ role: "owner" });
   assert.equal(invalid.status, 400);
   const after = await admin.get("/api/admin/admins");
   const unchanged = (after.body.data.admins as { id: number; username: string; role: string }[]).find(
@@ -1200,25 +1202,20 @@ test("硬冷却中的验证码不得触发邮箱密码校验，重复请求不�
   } finally { MailboxSession.prototype.ping = originalPing; }
 });
 
-test("后台硬冷却不能被正确凭据与验证码绕过，到期后恢复并正常退出", async () => {
-  const address = "198.51.100.67";
-  const identity = fingerprint("admin-login", address);
-  for (let i = 0; i < 5; i++) recordLoginAttempt("admin-login", identity, "admin", false, "bad");
-  const challenge = await request(app).get("/api/admin/human-check").set("x-real-ip", address);
-  const tester = request.agent(app);
-  const login = await tester.post("/api/admin/auth/login").set("x-real-ip", address).send({
-    username: "admin", password: "baka-mail-test-2026", humanNonce: challenge.body.data.nonce, humanAnswer: "ABCD",
+test("后台退出登录同时吊销统一的邮箱与管理员会话", async () => {
+  const temp = createTestAdminSession({
+    username: "admin",
+    sub: rootAdminSession.sub,
+    mailbox: rootAdminSession.mailbox,
+    role: "superadmin",
   });
-  assert.equal(login.status, 429);
-  assert.equal(login.body.code, "login_cooldown");
-  db.prepare("update login_logs set created_at = ? where identity_hash = ?").run(new Date(Date.now() - 31 * 60_000).toISOString(), identity);
-  db.prepare("update security_cooldowns set until_ms = ? where identity_hash = ?").run(Date.now() - 1, identity);
-  const restored = await tester.post("/api/admin/auth/login").set("x-real-ip", address).send({
-    username: "admin", password: "baka-mail-test-2026", humanNonce: challenge.body.data.nonce, humanAnswer: "ABCD",
-  });
-  assert.equal(restored.status, 200);
-  assert.equal(failureCount("admin-login", identity, 60000), 0);
-  assert.equal((await tester.post("/api/admin/auth/logout").set("x-csrf-token", restored.body.data.csrfToken)).status, 200);
+  const tester = asSession(temp.cookie);
+  assert.equal((await tester.get("/api/admin/auth/me")).status, 200);
+  assert.equal((await tester.get("/api/auth/me")).status, 200);
+  const out = await tester.post("/api/admin/auth/logout").set("x-csrf-token", temp.csrf);
+  assert.equal(out.status, 200);
+  assert.equal((await tester.get("/api/admin/auth/me")).status, 401);
+  assert.equal((await tester.get("/api/auth/me")).status, 401);
 });
 
 async function withFakeFailures<T>(flags: Record<string, string>, action: () => Promise<T>): Promise<T> {

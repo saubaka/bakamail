@@ -62,11 +62,6 @@
                 <span class="hv-switch__track" aria-hidden="true"></span>
               </label>
             </li>
-            <li class="is-fixed">
-              <span>后台登录</span>
-              <span class="hv-routes__state">内建验证码</span>
-              <span class="hv-routes__fixed">固定</span>
-            </li>
           </ul>
           <p v-if="state.autoDisabled" class="hv-warn" role="status">更换密钥后已自动停用，请重新验证。</p>
         </div>
@@ -197,7 +192,7 @@ async function confirmToken(): Promise<void> {
 async function toggleMaster(enabled: boolean): Promise<void> {
   if (enabled && !(await confirmDialog({
     title: "启用 Turnstile",
-    message: "启用后，打开了的邮箱入口会改用 Cloudflare 人机验证；后台登录不受影响。如果用户遇到问题，可以随时回到这里停用。",
+    message: "启用后，打开了的邮箱入口会改用 Cloudflare 人机验证。如果用户遇到问题，可以随时回到这里停用。",
     confirmLabel: "启用",
   }))) { state.value = state.value ? { ...state.value } : state.value; return; }
   const next = await run("toggle", () => saveHumanVerification({ enabled }), "操作失败，请稍后重试");

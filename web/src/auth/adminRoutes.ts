@@ -1,14 +1,14 @@
 import type { RouteRecordRaw } from "vue-router";
-import { ADMIN_LOGIN_PATH } from "../../../shared/adminPaths.ts";
+import { ADMIN_BASE } from "../../../shared/adminPaths.ts";
 
-export function createAdminRoutes(base: string): RouteRecordRaw[] { return [
-  { path: base, name: "admin-login", component: () => import("../views/admin/AdminLoginView.vue") },
+export const adminRoutes: RouteRecordRaw[] = [
   {
-    path: base,
+    path: ADMIN_BASE,
     name: "admin-workspace-root",
     meta: { auth: "admin" },
     component: () => import("../views/admin/AdminShell.vue"),
     children: [
+      { path: "", redirect: { name: "admin-overview" } },
       { path: "overview", name: "admin-overview", meta: { permission: "mail.account.read" }, component: () => import("../views/admin/OverviewView.vue") },
       { path: "accounts", name: "admin-accounts", meta: { permission: "mail.account.read" }, component: () => import("../views/admin/AccountsView.vue") },
       { path: "invites", name: "admin-invites", meta: { permission: "mail.invite.read" }, component: () => import("../views/admin/InvitesView.vue") },
@@ -21,6 +21,4 @@ export function createAdminRoutes(base: string): RouteRecordRaw[] { return [
       { path: "seo", name: "admin-seo", meta: { permission: "system.seo.write" }, component: () => import("../views/admin/SeoView.vue") },
     ],
   },
-]; }
-
-export const adminRoutes = createAdminRoutes(ADMIN_LOGIN_PATH);
+];

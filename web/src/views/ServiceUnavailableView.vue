@@ -13,16 +13,14 @@
 import { computed } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import ErrorPage from "../components/ErrorPage.vue";
-import { adminPagePaths, adminPathProblem, safeAdminDestination } from "../../../shared/adminPaths";
+import { isAdminPath, safeAdminDestination } from "../../../shared/adminPaths";
 
 const route = useRoute();
 const router = useRouter();
 const destination = computed(() => {
   const candidate = typeof route.query.redirect === "string" ? route.query.redirect : "";
-  const path = candidate.split(/[?#]/, 1)[0]!;
-  const base = `/${path.split('/')[1] ?? ''}`;
-  if (!adminPathProblem(base) && (path === base || Object.values(adminPagePaths(base)).includes(path))) return safeAdminDestination(candidate, true, base);
-  if (candidate === '/setup') return '/setup';
+  if (isAdminPath(candidate)) return safeAdminDestination(candidate);
+  if (candidate === "/setup") return "/setup";
   return /^\/(?!\/)(?:$|\?|login(?:\?|$)|mail(?:\/|\?|$))/.test(candidate) && !candidate.includes("\\") ? candidate : "/";
 });
 

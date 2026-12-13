@@ -41,9 +41,11 @@ import { BAKAID_RESULTS, loadMailboxBakaId, startMailboxBakaIdLink, unlinkMailbo
 import { confirmDialog, promptDialog } from "../dialog";
 import BakaIdButton from "./BakaIdButton.vue";
 import { goToBakaId } from "../auth/bakaidNavigation";
+import { useSessionStore } from "../stores/session";
 
 const route = useRoute();
 const router = useRouter();
+const session = useSessionStore();
 const state = ref<{ available: boolean; link: MailboxBakaIdLink | null } | null>(null);
 const busy = ref(false);
 const error = ref("");
@@ -88,7 +90,7 @@ async function unlink(): Promise<void> {
   try {
     await unlinkMailboxBakaId();
     toast("已断开 Baka ID");
-    await load();
+    await Promise.all([load(), session.restore(true).catch(() => undefined)]);
   } catch (reason) {
     error.value = reason instanceof ApiError ? reason.message : "暂时无法断开，请稍后再试";
   } finally {
@@ -100,6 +102,7 @@ onMounted(async () => {
   await load();
   const result = String(route.query.bakaid ?? "");
   if (!result) return;
+  if (result === "linked") await session.restore(true).catch(() => undefined);
   const note = BAKAID_RESULTS[result] ?? BAKAID_RESULTS.failed!;
   if (note.tone === "bad") error.value = note.text;
   else toast(note.text);

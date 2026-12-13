@@ -5,10 +5,22 @@ export type AdminRole = "superadmin" | "admin" | "auditor";
 export type AdminRow = {
   id: number;
   username: string;
+  display_name: string;
   role: AdminRole;
   is_active: number;
+  bakaid_issuer: string;
+  bakaid_sub: string;
+  linked_mailbox: string;
+  created_at: string;
   last_login_at: string | null;
-  totp_enabled: number;
+};
+
+export type AdminCandidate = {
+  mailbox: string;
+  issuer: string;
+  sub: string;
+  username: string;
+  display_name: string;
 };
 
 function adminPath(id: number): string {
@@ -16,11 +28,17 @@ function adminPath(id: number): string {
   return `/api/admin/admins/${id}`;
 }
 
-export function listAdminUsers(): Promise<{ admins: AdminRow[]; currentRole: AdminRole }> {
+export function listAdminUsers(): Promise<{
+  admins: AdminRow[];
+  candidates: AdminCandidate[];
+  issuer: string;
+  currentRole: AdminRole;
+  currentAdminId: number;
+}> {
   return api("/api/admin/admins");
 }
 
-export function createAdminUser(input: { username: string; password: string; role: AdminRole }): Promise<{ id: number }> {
+export function grantAdminUser(input: { mailbox: string; role: AdminRole }): Promise<{ id: number }> {
   return api("/api/admin/admins", { method: "POST", body: input });
 }
 
@@ -32,10 +50,6 @@ export function setAdminUserActive(id: number, active: boolean): Promise<void> {
   return api(adminPath(id), { method: "PATCH", body: { active } });
 }
 
-export function resetAdminUserTotp(id: number): Promise<void> {
-  return api(adminPath(id), { method: "PATCH", body: { resetTotp: true } });
-}
-
-export function resetAdminUserPassword(id: number, password: string): Promise<void> {
-  return api(adminPath(id), { method: "PATCH", body: { password } });
+export function removeAdminUser(id: number): Promise<void> {
+  return api(adminPath(id), { method: "DELETE" });
 }

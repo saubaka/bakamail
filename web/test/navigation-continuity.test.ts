@@ -6,12 +6,12 @@ import { adminRoutes } from '../src/auth/adminRoutes.ts';
 import { workspaceRouteKey } from '../src/auth/workspaceRouteKey.ts';
 const source = (file: string) => readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
 
-test('后台所有子路由共享同一个shell key，独立登录/公开页仍不同', () => {
+test('后台所有子路由共享同一个shell key，邮箱与公开页仍不同', () => {
   const router = createRouter({ history: createMemoryHistory(), routes: adminRoutes });
   const keys = ['overview','accounts','invites','mail-ops','security','admins','system']
-    .map(name => workspaceRouteKey(router.resolve(`/bakaadmin/${name}`)));
+    .map(name => workspaceRouteKey(router.resolve(`/admin/${name}`)));
   assert.deepEqual([...new Set(keys)], ['admin-workspace']);
-  assert.equal(workspaceRouteKey(router.resolve('/bakaadmin')), 'admin-login');
+  assert.equal(workspaceRouteKey(router.resolve('/admin')), 'admin-workspace');
   assert.equal(workspaceRouteKey({ meta: { auth: 'mail' }, name: 'mail-search', path: '/mail/search' }), 'mail-workspace');
   assert.equal(workspaceRouteKey({ meta: {}, name: 'intro', path: '/' }), 'intro');
   assert.match(source('App.vue'), /:key="workspaceRouteKey\(route\)"/);
@@ -21,7 +21,7 @@ test('会话重验证不卸载已验证的后台面板，进入后台时校验�
   const shell = source('views/admin/AdminShell.vue');
   assert.match(shell, /const loading = computed\(\(\) => !session.initialized \|\| !session.me\)/);
   assert.doesNotMatch(shell, /const loading = computed\(\(\) => session.loading/);
-  assert.match(source('router.ts'), /checkAdminEntry\(\(\) => session.restore\(true\)/);
+  assert.match(source('router.ts'), /checkAdminEntry\(\(\) => adminSession\.restore\(true\)/);
   assert.match(shell, /<transition :css="false" @enter="onPanelEnter" @leave="onPanelLeave"/);
   assert.match(shell, /class="admin-route-panel"/);
   assert.match(shell, /\.inert = true/);

@@ -1,55 +1,48 @@
-export const LEGACY_ADMIN_BASE = "/bakaadmin";
-const reserved = new Set(["admin", "api", "assets", "setup", "login", "register", "password-reset", "mail", "unavailable", "test"]);
+export const ADMIN_BASE = "/admin";
 
-export function adminPathProblem(value: unknown): string {
-  if (typeof value !== "string" || !/^\/[a-z][a-z0-9_-]{2,47}$/.test(value)) return "路径需为 / 开头的 3–48 位小写字母、数字、短横线或下划线，首位为字母";
-  if (reserved.has(value.slice(1))) return "该路径与现有页面或接口冲突，请换一个名称";
-  return "";
-}
-
-export function adminPagePaths(base: string) {
-  if (adminPathProblem(base)) throw new TypeError("Invalid admin page base");
-  return {
-    overview: `${base}/overview`, accounts: `${base}/accounts`, invites: `${base}/invites`,
-    mailOps: `${base}/mail-ops`, security: `${base}/security`, admins: `${base}/admins`, system: `${base}/system`,
-  };
-}
-
-export let ADMIN_LOGIN_PATH = LEGACY_ADMIN_BASE;
 export const ADMIN_PAGE_PATHS = {
-  overview: `${ADMIN_LOGIN_PATH}/overview`,
-  accounts: `${ADMIN_LOGIN_PATH}/accounts`,
-  invites: `${ADMIN_LOGIN_PATH}/invites`,
-  mailOps: `${ADMIN_LOGIN_PATH}/mail-ops`,
-  security: `${ADMIN_LOGIN_PATH}/security`,
-  admins: `${ADMIN_LOGIN_PATH}/admins`,
-  system: `${ADMIN_LOGIN_PATH}/system`,
-};
+  overview: `${ADMIN_BASE}/overview`,
+  accounts: `${ADMIN_BASE}/accounts`,
+  invites: `${ADMIN_BASE}/invites`,
+  mailOps: `${ADMIN_BASE}/mail-ops`,
+  security: `${ADMIN_BASE}/security`,
+  humanCheck: `${ADMIN_BASE}/human-check`,
+  bakaid: `${ADMIN_BASE}/bakaid`,
+  admins: `${ADMIN_BASE}/admins`,
+  system: `${ADMIN_BASE}/system`,
+  seo: `${ADMIN_BASE}/seo`,
+} as const;
 
-export function configureAdminPaths(base: string): void {
-  if (adminPathProblem(base)) throw new TypeError("Invalid admin page base");
-  ADMIN_LOGIN_PATH = base;
-  Object.assign(ADMIN_PAGE_PATHS, adminPagePaths(base));
+const ADMIN_PATH_SET = new Set<string>(Object.values(ADMIN_PAGE_PATHS));
+
+export function isAdminPath(value: string): boolean {
+  try {
+    const path = decodeURIComponent(new URL(value, "http://route.invalid").pathname).replace(/\\/g, "/");
+    return path === ADMIN_BASE || path.startsWith(`${ADMIN_BASE}/`);
+  } catch {
+    return false;
+  }
 }
 
+export function isLegacyAdminPath(value: string): boolean {
+  try {
+    const path = decodeURIComponent(new URL(value, "http://route.invalid").pathname).replace(/\\/g, "/");
+    return /^\/bakaadmin(?:\/|$)/i.test(path);
+  } catch {
+    return false;
+  }
+}
 
-export function safeAdminDestination(value: unknown, allowLogin = false, base = ADMIN_LOGIN_PATH): string {
-  const paths = adminPagePaths(base);
-  const fallback = paths.overview;
-  const pagePaths = new Set<string>(Object.values(paths));
+export function safeAdminDestination(value: unknown): string {
+  const fallback = ADMIN_PAGE_PATHS.overview;
   if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//")) return fallback;
   if (/[\\\u0000-\u0020\u007f]/.test(value) || /%(?![\da-f]{2})/i.test(value)) return fallback;
   try {
     if (/[\\\u0000-\u001f\u007f]/.test(decodeURIComponent(value))) return fallback;
-  } catch { return fallback; }
+  } catch {
+    return fallback;
+  }
   const path = value.split(/[?#]/, 1)[0]!;
-  if (!pagePaths.has(path) && !(allowLogin && path === base)) return fallback;
+  if (!ADMIN_PATH_SET.has(path)) return fallback;
   return value;
-}
-
-export function isRetiredAdminPath(value: string): boolean {
-  try {
-    const path = decodeURIComponent(new URL(value, "http://route.invalid").pathname).replace(/\\/g, "/");
-    return /^\/admin(?:\/|$)/i.test(path);
-  } catch { return false; }
 }

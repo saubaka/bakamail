@@ -152,7 +152,7 @@ export function issueHumanCheck(
   targetKey = "",
   identityHash = "",
 ): HumanChallenge {
-  enforceBudget(purpose.startsWith("admin-") ? "challenge-admin" : "challenge", identityHash || targetKey);
+  enforceBudget("challenge", identityHash || targetKey);
   purgeExpiredChallenges();
   const answer = Array.from({ length: LENGTH }, () => ALPHABET[randomInt(0, ALPHABET.length)])
     .join("");
@@ -197,7 +197,7 @@ export function verifyHumanCheck(
   answer: string,
   budgetIdentity = targetKey,
 ): boolean {
-  enforceBudget(purpose.startsWith("admin-") ? "human-verify-admin" : "human-verify", budgetIdentity);
+  enforceBudget("human-verify", budgetIdentity);
   const normalized = (answer ?? "").trim().toUpperCase();
   const row = db
     .prepare(

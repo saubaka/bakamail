@@ -13,7 +13,7 @@ export const PENDING_TTL_MS = 30 * 60_000;
 const VERIFIER_CONTEXT = "bakamail-bakaid-verifier-v1";
 const FLOW_PASSWORD_CONTEXT = "bakamail-bakaid-flow-password-v1";
 
-export type FlowPurpose = "login" | "link" | "admin-login" | "admin-link" | "register";
+export type FlowPurpose = "login" | "link" | "register" | "setup-admin";
 
 export type FlowRow = {
   id: number;
@@ -207,52 +207,12 @@ export function listMailboxLinks(): Map<string, MailboxLink> {
   return new Map(rows.map((row) => [row.mailbox, asMailboxLink(row)]));
 }
 
-export type AdminLink = { adminId: number; issuer: string; sub: string; username: string; name: string; createdAt: string; lastLoginAt: string };
-
-const asAdminLink = (row: LinkRow): AdminLink => ({
-  adminId: row.admin_id ?? 0, issuer: row.issuer, sub: row.sub, username: row.username, name: row.display_name,
-  createdAt: row.created_at, lastLoginAt: row.last_login_at ?? "",
-});
-
-export function adminLink(adminId: number): AdminLink | null {
-  const row = db.prepare("select * from bakaid_links where kind = 'admin' and admin_id = ? limit 1").get(adminId) as LinkRow | undefined;
-  return row ? asAdminLink(row) : null;
-}
-
-export function adminLinkBySub(issuer: string, sub: string): AdminLink | null {
-  const row = db.prepare("select * from bakaid_links where kind = 'admin' and issuer = ? and sub = ? limit 1").get(issuer, sub) as LinkRow | undefined;
-  return row ? asAdminLink(row) : null;
-}
-
-export function linkAdmin(adminId: number, identity: Identity): "linked" | "taken" {
-  const other = adminLinkBySub(identity.issuer, identity.sub);
-  if (other && other.adminId !== adminId) return "taken";
-  db.exec("begin immediate");
-  try {
-    db.prepare("delete from bakaid_links where kind = 'admin' and admin_id = ?").run(adminId);
-    db.prepare(
-      `insert into bakaid_links (kind, mailbox, admin_id, issuer, sub, username, display_name, created_at)
-       values ('admin', '', ?, ?, ?, ?, ?, ?)`,
-    ).run(adminId, identity.issuer, identity.sub, identity.username, identity.name, nowIso());
-    db.exec("commit");
-  } catch (error) { db.exec("rollback"); throw error; }
-  return "linked";
-}
-
-export function unlinkAdmin(adminId: number): boolean {
-  return Number(db.prepare("delete from bakaid_links where kind = 'admin' and admin_id = ?").run(adminId).changes ?? 0) > 0;
-}
-
-export function touchAdminLink(adminId: number, identity: Pick<Identity, "username" | "name">): void {
-  db.prepare("update bakaid_links set last_login_at = ?, username = coalesce(nullif(?, ''), username), display_name = coalesce(nullif(?, ''), display_name) where kind = 'admin' and admin_id = ?")
-    .run(nowIso(), identity.username, identity.name, adminId);
-}
-
 export function linkCounts(issuer: string): { mailboxes: number; admins: number; otherIssuer: number } {
   const count = (sql: string, ...args: (string | number)[]) => (db.prepare(sql).get(...args) as { n: number }).n;
   return {
     mailboxes: count("select count(*) as n from bakaid_links where kind = 'mailbox' and issuer = ?", issuer),
-    admins: count("select count(*) as n from bakaid_links where kind = 'admin' and issuer = ?", issuer),
-    otherIssuer: count("select count(*) as n from bakaid_links where issuer <> ?", issuer),
+    admins: count("select count(*) as n from admin_users where bakaid_sub <> '' and bakaid_issuer = ? and is_active = 1", issuer),
+    otherIssuer: count("select count(*) as n from bakaid_links where kind = 'mailbox' and issuer <> ?", issuer)
+      + count("select count(*) as n from admin_users where bakaid_sub <> '' and bakaid_issuer <> ?", issuer),
   };
 }

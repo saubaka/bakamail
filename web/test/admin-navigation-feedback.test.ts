@@ -139,15 +139,15 @@ test("后台右侧：加载圆环不再压住内容，新页面由入场闸门�
 test("页面切换的进行中状态：开始时记下目标，清除后恢复为空", () => {
   clearAdminNavigation();
   assert.equal(navigationState.pending, "");
-  beginAdminNavigation("admin-security", "/bakaadmin/security");
-  assert.deepEqual({ ...navigationState }, { pending: "admin-security", pendingPath: "/bakaadmin/security" });
-  beginAdminNavigation(undefined, "/bakaadmin/x");
+  beginAdminNavigation("admin-security", "/admin/security");
+  assert.deepEqual({ ...navigationState }, { pending: "admin-security", pendingPath: "/admin/security" });
+  beginAdminNavigation(undefined, "/admin/x");
   assert.equal(navigationState.pending, "", "a route without a name highlights nothing");
   clearAdminNavigation();
   assert.deepEqual({ ...navigationState }, { pending: "", pendingPath: "" });
 });
 
-test("路由守卫：先有一个同步守卫立即记下目标；进入后台时校验会话，后台内切换不等校验、在后台复核会话与入口", () => {
+test("路由守卫：先有一个同步守卫立即记下目标；进入后台时校验邮箱与管理员权限，后台内切换不等校验、在后台复核会话", () => {
   const router = source("router.ts");
   const syncGuard = router.indexOf("router.beforeEach((to, from) => {");
   const asyncGuard = router.indexOf("router.beforeEach(async (to, from) => {");
@@ -155,17 +155,11 @@ test("路由守卫：先有一个同步守卫立即记下目标；进入后台�
   assert.match(router, /\(to\.meta\.auth === "admin" \|\| to\.meta\.auth === "mail"\) && to\.fullPath !== from\.fullPath\) beginAdminNavigation\(to\.name, to\.fullPath\)/);
   assert.match(router, /router\.afterEach\(\(_to, _from, failure\) => \{\s*if \(!failure \|\| !isNavigationFailure\(failure, NavigationFailureType\.cancelled\)\) clearAdminNavigation\(\);/);
   assert.match(router, /router\.onError\(\(error\) => \{\s*clearAdminNavigation\(\);/);
-  assert.match(router, /checkAdminEntry\(\(\) => session\.restore\(true\)/, "从外面进入后台仍然先校验");
-  assert.match(router, /if \(from\.meta\.auth === "admin" && session\.me\) \{\s*revalidateAdminSession\(\);\s*return true;/);
+  assert.match(router, /checkAdminEntry\(\(\) => adminSession\.restore\(true\)/, "从外面进入后台仍然先校验");
+  assert.match(router, /if \(fromAdmin && adminSession\.me\) \{\s*revalidateAdminSession\(\);\s*return true;/);
   assert.match(router, /const ADMIN_RECHECK_MS = 30_000/);
-  assert.match(router, /void session\.revalidate\(\)\.catch/);
-  assert.match(router, /error\.status !== 401\) return;\s*session\.clear\(\);/, "复核发现会话失效才退回登录页，网络波动不打断");
-  assert.match(router, /const ENTRY_RECHECK_MS = 60_000/);
-  assert.match(router, /const withinAdmin = to\.meta\.auth === "admin" && from\.meta\.auth === "admin" && installationReady;/);
-  assert.match(router, /if \(withinAdmin && Date\.now\(\) - entryCheckedAt >= ENTRY_RECHECK_MS\) recheckEntryInBackground\(\);/);
-  assert.match(router, /readInstallation\(path, AbortSignal\.timeout\(15_000\), true\)/, "后台复核用 quiet 请求，不拖住页面入场");
-  assert.match(router, /if \(!withinAdmin && to\.name !== "unavailable"/);
-  assert.match(router, /entryCheckedAt = Date\.now\(\)/);
+  assert.match(router, /void adminSession\.revalidate\(\)\.catch/);
+  assert.match(router, /\(error\.status !== 401 && error\.status !== 403\)\) return;/, "复核发现会话失效或权限撤销才退回，网络波动不打断");
   assert.match(source("stores/adminSession.ts"), /api<AdminMe>\("\/api\/admin\/auth\/me", \{ signal, quiet: true \}\)/);
 });
 

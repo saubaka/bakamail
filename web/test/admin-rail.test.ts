@@ -13,13 +13,14 @@ const key = (value: string, extra: Partial<Parameters<typeof resolveShortcut>[0]
 
 test("导航模型与路由一致：每个菜单项都对应真实后台路由，权限与路由元数据相同，快捷键和路由名不重复", () => {
   const children = adminRoutes.find((route) => route.name === "admin-workspace-root")!.children!;
-  const byName = new Map(children.map((route) => [String(route.name), route]));
+  const namedChildren = children.filter((route) => Boolean(route.name));
+  const byName = new Map(namedChildren.map((route) => [String(route.name), route]));
   for (const item of RAIL_ITEMS) {
     const route = byName.get(item.name);
     assert.ok(route, `${item.name} must be a real route`);
     assert.equal((route!.meta as { permission: string }).permission, item.permission, item.name);
   }
-  assert.equal(RAIL_ITEMS.length, children.length, "no route is missing from the menu");
+  assert.equal(RAIL_ITEMS.length, namedChildren.length, "no route is missing from the menu");
   assert.equal(new Set(RAIL_ITEMS.map((item) => item.shortcut)).size, RAIL_ITEMS.length);
   assert.equal(new Set(RAIL_ITEMS.map((item) => item.name)).size, RAIL_ITEMS.length);
   assert.ok(RAIL_ITEMS.every((item) => /^[a-z]$/.test(item.shortcut) && item.shortcut !== "g"));
@@ -48,7 +49,7 @@ test("跳转面板匹配：名称开头优先于包含，再到关键词；拼�
   assert.equal(matchItems(items, "日志")[0]!.label, "运维中心");
   assert.equal(matchItems(items, "账号")[0]!.label, "邮箱账号");
   assert.equal(matchItems(items, "  邀请  ")[0]!.label, "邀请码");
-  assert.equal(matchItems(items, "totp")[0]!.label, "安全中心");
+  assert.equal(matchItems(items, "会话")[0]!.label, "安全中心");
   assert.equal(matchItems(items, "seo")[0]!.label, "SEO 管理");
   assert.equal(matchItems(items, "搜索引擎")[0]!.label, "SEO 管理");
   assert.equal(matchItems(items, "站点名")[0]!.label, "SEO 管理");

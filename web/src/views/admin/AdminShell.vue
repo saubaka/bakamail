@@ -78,8 +78,8 @@ import { useRoute, useRouter } from "vue-router";
 import { ApiError } from "../../api";
 import { SessionSupersededError } from "../../auth/sessionRequests";
 import { useAdminSessionStore } from "../../stores/adminSession";
-import { ADMIN_LOGIN_PATH } from "../../../../shared/adminPaths";
-import { adminLoginDestination } from "../../auth/adminEntryGate";
+import { useSessionStore } from "../../stores/session";
+import { adminNotFoundDestination, adminSessionExpiredDestination } from "../../auth/adminEntryGate";
 import AdminRail from "../../components/admin/AdminRail.vue";
 import AdminIcon from "../../components/admin/AdminIcon.vue";
 import AdminLoader from "../../components/admin/AdminLoader.vue";
@@ -95,6 +95,7 @@ import { ADMIN_LOADER_OPTIONS } from "../../admin/loader.ts";
 const router = useRouter();
 const route = useRoute();
 const session = useAdminSessionStore();
+const mailSession = useSessionStore();
 const menuOpen = ref(false);
 const paletteOpen = ref(false);
 const logoutBusy = ref(false);
@@ -144,7 +145,7 @@ const permissionDenied = computed(
 );
 const firstRoute = computed(() => {
   const first = flatItems.value[0]?.name;
-  return first ? { name: first } : { name: "admin-login" };
+  return first ? { name: first } : { name: "mail" };
 });
 
 function readCollapsed(): boolean {
@@ -161,7 +162,8 @@ async function logout(): Promise<void> {
   logoutError.value = "";
   try {
     await session.logout();
-    await router.replace(ADMIN_LOGIN_PATH);
+    mailSession.clear();
+    await router.replace("/");
   } catch (error) {
     logoutError.value = error instanceof ApiError
       ? `退出失败：${error.message}。管理员会话仍保留，请重试。`
@@ -320,8 +322,12 @@ onMounted(async () => {
   } catch (reason) {
     if (reason instanceof SessionSupersededError) return;
     if (reason instanceof ApiError && reason.status === 401) {
+      mailSession.clear();
       session.clear();
-      await router.replace(adminLoginDestination(route.fullPath));
+      await router.replace(adminSessionExpiredDestination());
+    } else if (reason instanceof ApiError && reason.status === 403) {
+      session.clear();
+      await router.replace(adminNotFoundDestination(route.fullPath));
     } else {
       await router.replace({ name: "unavailable", query: { redirect: route.fullPath } });
     }

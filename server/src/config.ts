@@ -96,14 +96,11 @@ export const config = {
 
   session: {
     mailDays: envInt("MAIL_SESSION_DAYS", 7),
-    adminIdleMinutes: envInt("ADMIN_SESSION_IDLE_MINUTES", 30),
   },
 
   security: {
     loginMaxFailures: envInt("LOGIN_MAX_FAILURES", 5),
     loginLockMinutes: envInt("LOGIN_LOCK_MINUTES", 15),
-    adminLoginMaxFailures: envInt("ADMIN_LOGIN_MAX_FAILURES", 3),
-    adminLoginLockMinutes: envInt("ADMIN_LOGIN_LOCK_MINUTES", 30),
     registerMaxPerHour: envInt("REGISTER_MAX_PER_HOUR", 3),
     registerMaxPerDay: envInt("REGISTER_MAX_PER_DAY", 10),
     globalFailureAlert: envInt("GLOBAL_FAILURE_ALERT", 50),
@@ -114,7 +111,8 @@ export const config = {
 
   bootstrap: {
     admin: env("BOOTSTRAP_ADMIN", "admin"),
-    password: env("BOOTSTRAP_ADMIN_PASSWORD", ""),
+    adminBakaIdIssuer: env("BOOTSTRAP_ADMIN_BAKAID_ISSUER", ""),
+    adminBakaIdSub: env("BOOTSTRAP_ADMIN_BAKAID_SUB", ""),
   },
 } as const;
 

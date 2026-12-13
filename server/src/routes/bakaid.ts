@@ -7,16 +7,13 @@ import { clientAddress, fingerprint, randomToken } from "../security/identity.ts
 import { enforceBudget } from "../security/abuse.ts";
 import { recordAudit } from "../security/audit.ts";
 import { recordLoginAttempt } from "../security/rateLimit.ts";
-import { findAdminById } from "../admin/accounts.ts";
-import { entrySettings } from "../admin/installation.ts";
-import { issueLoginTicket, totpEnabled } from "../admin/totp.ts";
-import { beginAdminSession } from "../admin/sessionStart.ts";
+import { completeBakaIdInstallation } from "../admin/installation.ts";
 import { openMailboxSession } from "./auth.ts";
 import { activeBakaId, callbackUrl, type ActiveBakaId } from "../bakaid/settings.ts";
 import { BakaIdError, discover, exchangeCode, readUserinfo, revokeToken, verifyIdToken, pkcePair, type Discovery } from "../bakaid/oidc.ts";
 import {
-  FLOW_TTL_MS, adminLinkBySub, consumeFlow, createFlow, createPending, dropPending, linkAdmin, linkMailbox, mailboxLink,
-  mailboxLinkBySub, mailboxPassword, markMailboxPasswordStale, peekFlowPurpose, readPending, touchAdminLink, touchMailboxLink,
+  FLOW_TTL_MS, consumeFlow, createFlow, createPending, dropPending, linkMailbox, mailboxLink,
+  mailboxLinkBySub, mailboxPassword, markMailboxPasswordStale, peekFlowPurpose, readPending, touchMailboxLink,
   unlinkMailbox, type FlowPurpose, type Identity,
 } from "../bakaid/store.ts";
 import { BINDING_COOKIE, BINDING_PATH, clearPendingCookie, pendingToken, setPendingCookie } from "../bakaid/mailbox.ts";
@@ -28,8 +25,6 @@ import { effectiveRegistrationMode } from "../security/registration.ts";
 export const bakaidRouter = Router();
 
 const SCOPE = "openid username name";
-/** 后台登录要求 Baka ID 在 15 分钟内确认过身份 */
-export const ADMIN_MAX_AGE_S = 15 * 60;
 
 const addressOf = (request: Request) => clientAddress(request.headers as Record<string, unknown>, request.socket.remoteAddress);
 
@@ -71,7 +66,7 @@ function sameSecret(a: string, b: string): boolean {
 
 bakaidRouter.get("/config", (_request, response) => {
   const active = activeBakaId();
-  ok(response, { login: Boolean(active), adminLogin: Boolean(active?.adminLogin) });
+  ok(response, { login: Boolean(active) });
 });
 
 /**
@@ -172,11 +167,10 @@ bakaidRouter.delete("/link", requireSameOrigin, requireMail, requireCsrf, (reque
 
 // ---------- 回调 ----------
 
-function errorTarget(purpose: FlowPurpose | null, returnTo: string): string {
+function errorTarget(purpose: FlowPurpose | null): string {
   if (purpose === "link") return "/mail/settings";
-  if (purpose === "admin-login") return returnTo || entrySettings().adminBase;
-  if (purpose === "admin-link") return `${returnTo || entrySettings().adminBase}/security`;
   if (purpose === "register") return "/register";
+  if (purpose === "setup-admin") return "/setup";
   return "/login";
 }
 
@@ -192,8 +186,8 @@ bakaidRouter.get("/callback", async (request, response) => {
   const peek = peekFlowPurpose(state, binding);
   const flow = consumeFlow(state, binding);
   clearCookie(response, BINDING_COOKIE, BINDING_PATH);
-  if (!flow) { noStoreRedirect(response, withResult(errorTarget(peek?.purpose ?? null, peek?.returnTo ?? ""), "expired")); return; }
-  const back = (result: string) => noStoreRedirect(response, withResult(errorTarget(flow.purpose, flow.return_to), result));
+  if (!flow) { noStoreRedirect(response, withResult(errorTarget(peek?.purpose ?? null), "expired")); return; }
+  const back = (result: string) => noStoreRedirect(response, withResult(errorTarget(flow.purpose), result));
 
   if (typeof request.query.error === "string") { back(request.query.error === "access_denied" ? "cancelled" : "failed"); return; }
   // 授权回应必须带 iss，并且就是发起时的那个 Baka ID（防止被换成别的服务的回应）
@@ -203,14 +197,14 @@ bakaidRouter.get("/callback", async (request, response) => {
   const code = typeof request.query.code === "string" ? request.query.code : "";
   if (!code || code.length > 512) { back("failed"); return; }
 
-  let identity: Identity & { authTime: number };
+  let identity: Identity;
   try {
     const discovery = await discover(flow.issuer);
     const tokens = await exchangeCode(discovery, { clientId: active.clientId, secret: active.secret, code, verifier: flow.verifier, redirectUri: flow.redirect_uri });
     const claims = await verifyIdToken(tokens.idToken, { issuer: flow.issuer, clientId: active.clientId, nonce: flow.nonce, jwksUri: discovery.jwks_uri });
     const info = claims.username || claims.name ? { username: claims.username, name: claims.name } : await readUserinfo(discovery, tokens.accessToken, claims.sub);
     void revokeToken(discovery, { clientId: active.clientId, secret: active.secret, token: tokens.accessToken });
-    identity = { issuer: flow.issuer, sub: claims.sub, username: info.username, name: info.name, authTime: claims.authTime };
+    identity = { issuer: flow.issuer, sub: claims.sub, username: info.username, name: info.name };
   } catch (error) {
     const code = error instanceof BakaIdError ? error.code : "unclassified";
     recordAudit({ actorType: "system", action: "bakaid.callback-failed", summary: `${flow.purpose}: ${code}`, requestId: requestId(request),
@@ -237,16 +231,19 @@ bakaidRouter.get("/callback", async (request, response) => {
     noStoreRedirect(response, withResult("/mail/settings", "linked"));
     return;
   }
-  if (flow.purpose === "admin-link") {
-    const admin = flow.admin_id ? findAdminById(flow.admin_id) : undefined;
-    if (!admin || !admin.is_active) { back("failed"); return; }
-    if (linkAdmin(admin.id, identity) === "taken") { back("taken"); return; }
-    recordAudit({ actorType: "admin", actor: admin.username, action: "admin.bakaid.linked", targetType: "admin", targetId: String(admin.id),
-      summary: `连接了 Baka ID${identity.username ? ` @${identity.username}` : ""}`, requestId: requestId(request) });
-    noStoreRedirect(response, withResult(`${flow.return_to || entrySettings().adminBase}/security`, "linked"));
+  if (flow.purpose === "setup-admin") {
+    try {
+      completeBakaIdInstallation(identity, { requestId: requestId(request), identityHash: flow.identity_hash });
+    } catch {
+      back("failed");
+      return;
+    }
+    dropPending(pendingToken(request));
+    setPendingCookie(response, createPending(identity));
+    noStoreRedirect(response, withResult("/login", "setup-done"));
     return;
   }
-  await finishAdminLogin(request, response, flow.return_to, identity);
+  back("failed");
 });
 
 async function finishMailboxLogin(request: Request, response: Response, returnTo: string, identityHash: string,
@@ -277,33 +274,4 @@ async function finishMailboxLogin(request: Request, response: Response, returnTo
   dropPending(pendingToken(request));
   clearPendingCookie(response);
   noStoreRedirect(response, safeMailReturn(returnTo));
-}
-
-async function finishAdminLogin(request: Request, response: Response, base: string, identity: Identity & { authTime: number }): Promise<void> {
-  const entry = entrySettings().adminBase;
-  const loginPage = base === entry ? base : entry;
-  const now = Math.floor(Date.now() / 1000);
-  if (!identity.authTime || now - identity.authTime > ADMIN_MAX_AGE_S + 60) { noStoreRedirect(response, withResult(loginPage, "reauth")); return; }
-  const active = activeBakaId();
-  if (!active?.adminLogin) { noStoreRedirect(response, withResult(loginPage, "off")); return; }
-  const link = adminLinkBySub(identity.issuer, identity.sub);
-  const admin = link ? findAdminById(link.adminId) : undefined;
-  if (!link || !admin || !admin.is_active) {
-    recordAudit({ actorType: "system", action: "admin.bakaid.login-unlinked",
-      summary: `没有连接后台账号的 Baka ID 尝试登录后台${identity.username ? `（@${identity.username}）` : ""}`, requestId: requestId(request) });
-    noStoreRedirect(response, withResult(loginPage, "unlinked"));
-    return;
-  }
-  const loginIdentity = fingerprint("admin-login", addressOf(request));
-  touchAdminLink(admin.id, identity);
-  if (totpEnabled(admin.id)) {
-    // 开启了二步验证的管理员，Baka ID 之后仍要输入动态码；票据放在地址的 # 后面，不会发给服务器或写进日志
-    recordAudit({ actorType: "admin", actor: admin.username, action: "admin.bakaid.login-totp",
-      summary: "Baka ID 确认身份，等待二步验证", requestId: requestId(request), identityHash: loginIdentity });
-    noStoreRedirect(response, `${loginPage}?bakaid=totp#bakaid-ticket=${issueLoginTicket(admin.id, loginIdentity)}`);
-    return;
-  }
-  beginAdminSession(request, response, admin, loginIdentity, "bakaid");
-  recordLoginAttempt("admin-login", loginIdentity, admin.username, true, "bakaid");
-  noStoreRedirect(response, `${entry}/overview`);
 }

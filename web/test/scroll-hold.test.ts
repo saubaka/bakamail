@@ -75,7 +75,7 @@ test("窄屏不被撑宽：管理卡片单列可收缩，自检详情可断行�
   const primitives = source("styles/theme/primitives.css");
   assert.match(primitives, /\.check-row > span:not\(\.badge\) \{ min-width: 0; overflow-wrap: anywhere; \}/);
   assert.match(source("styles/admin.css"), /\.panel-heading:has\(> \.admin-inline-filter\) \{ flex-wrap: wrap; \}/);
-  for (const file of ["views/admin/AdminsView.vue", "views/admin/AccountsView.vue"]) {
+  for (const file of ["views/admin/AccountsView.vue"]) {
     assert.doesNotMatch(source(file), /placeholder: "至少 10 位，不能是纯数字或纯字母"/);
     assert.match(source(file), /不能是纯数字或纯字母/);
   }

@@ -20,14 +20,13 @@ export type BakaIdStored = {
   issuer: string;
   clientId: string;
   secretSealed: string;
-  adminLogin: boolean;
   verifiedFingerprint: string;
   verifiedAt: string;
   updatedAt: string;
 };
 
 const EMPTY: BakaIdStored = {
-  enabled: false, issuer: DEFAULT_ISSUER, clientId: "", secretSealed: "", adminLogin: false,
+  enabled: false, issuer: DEFAULT_ISSUER, clientId: "", secretSealed: "",
   verifiedFingerprint: "", verifiedAt: "", updatedAt: "",
 };
 
@@ -42,7 +41,6 @@ export function readBakaId(): BakaIdStored {
       issuer: text(value.issuer, DEFAULT_ISSUER) || DEFAULT_ISSUER,
       clientId: text(value.clientId),
       secretSealed: text(value.secretSealed),
-      adminLogin: value.adminLogin === true,
       verifiedFingerprint: text(value.verifiedFingerprint),
       verifiedAt: text(value.verifiedAt),
       updatedAt: text(value.updatedAt),
@@ -76,12 +74,12 @@ export function isVerified(stored = readBakaId()): boolean {
     && stored.verifiedFingerprint === settingFingerprint(stored.issuer, stored.clientId, secret));
 }
 
-export type ActiveBakaId = { issuer: string; clientId: string; secret: string; adminLogin: boolean };
+export type ActiveBakaId = { issuer: string; clientId: string; secret: string };
 
 /** 已启用且检查通过时返回可用的设置，否则为 null */
 export function activeBakaId(stored = readBakaId()): ActiveBakaId | null {
   if (!stored.enabled || !isVerified(stored)) return null;
-  return { issuer: stored.issuer, clientId: stored.clientId, secret: clientSecret(stored), adminLogin: stored.adminLogin };
+  return { issuer: stored.issuer, clientId: stored.clientId, secret: clientSecret(stored) };
 }
 
 /**

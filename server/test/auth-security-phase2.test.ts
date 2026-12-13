@@ -30,28 +30,24 @@ const { reserveBudget, SECURITY_BUDGETS, reserveLease, releaseLease } = await im
 const { MailboxSession } = await import("../src/mail/session.ts");
 const { createInvite } = await import("../src/admin/invites.ts");
 const { dropSession } = await import("../src/mail/registry.ts");
-const { verifyAdminCredentials } = await import("../src/admin/accounts.ts");
 const { normalizeIp } = await import("../src/security/identity.ts");
-const app = createApp({ log: () => undefined });
+const { createTestAdminSession } = await import("./support/admin-session.ts");
+const app = createApp({ bootstrapAdmin: false, log: () => undefined });
+const adminSession = createTestAdminSession({ username: "phase2-admin", role: "superadmin" });
 
-async function challenge(source: string, admin = true) {
-  const response = await request(app).get(admin ? "/api/admin/human-check" : "/api/auth/human-check?purpose=login").set("x-real-ip", source);
+async function challenge(source: string) {
+  const response = await request(app).get("/api/auth/human-check?purpose=login").set("x-real-ip", source);
   assert.equal(response.status, 200);
   return { humanNonce: response.body.data.nonce, humanAnswer: "ABCD" };
-}
-const credentials = { username: "phase2-admin", password: "isolated-test-only-2026" };
-async function login(source: string, data = credentials) {
-  return request(app).post("/api/admin/auth/login").set("x-real-ip", source).send({ ...data, ...await challenge(source) });
 }
 
 function ageForm(token: string) {
   db.prepare("update form_tokens set issued_at = issued_at - 3000 where token_hash = ?").run(hashToken(token));
 }
 
-test("管理员每次登录必须先通过一次性验证码", async () => {
-  const result = await request(app).post("/api/admin/auth/login").send({ username: "phase2-admin", password: "isolated-test-only-2026" });
-  assert.equal(result.status, 429);
-  assert.equal(result.body.code, "human_required");
+test("独立后台登录接口已彻底移除，未认证访问返回 401，已认证访问返回 404", async () => {
+  assert.equal((await request(app).post("/api/admin/auth/login").send({})).status, 401);
+  assert.equal((await request(app).post("/api/admin/auth/login").set("Cookie", adminSession.cookie).set("x-csrf-token", adminSession.csrf).send({})).status, 404);
 });
 
 test("非可信连接不能伪造代理来源", () => {
@@ -59,16 +55,6 @@ test("非可信连接不能伪造代理来源", () => {
   assert.equal(clientAddress({ "x-real-ip": "198.51.100.10" }), "unknown");
   assert.equal(normalizeIp("0:0:0:0:0:0:0:1"), "::1");
   assert.equal(normalizeIp("fe80::1%en0"), "");
-});
-
-test("异步管理员 scrypt 校验期间事件循环可响应，未知账号仍有同等哈希工作", async () => {
-  for (const username of [credentials.username, "nonexistent-phase2"]) {
-    let settled = false;
-    const pending = verifyAdminCredentials(username, "isolated-test-only-2026").then((result) => { settled = true; return result; });
-    await new Promise<void>((resolve) => setImmediate(resolve));
-    assert.equal(settled, false);
-    assert.equal((await pending).ok, username === credentials.username);
-  }
 });
 
 test("邀请猜测有独立预算，拒绝不创建邮箱、不消费邀请码、不记录密码或完整邀请", async () => {
@@ -94,15 +80,15 @@ test("邀请猜测有独立预算，拒绝不创建邮箱、不消费邀请码�
 });
 
 test("来源恢复命令默认查看，显式恢复留审计且保留历史与预算", async () => {
-  const identity = fingerprint("admin-login", "198.51.100.160");
-  for (let i = 0; i < 3; i++) recordLoginAttempt("admin-login", identity, "recover-unit", false, "bad-credentials");
-  assert.equal(loginLimitState("admin-login", identity).limited, true);
+  const identity = fingerprint("mail-login", "198.51.100.160");
+  for (let i = 0; i < 5; i++) recordLoginAttempt("mail-login", identity, "recover-unit@example.test", false, "bad-credentials");
+  assert.equal(loginLimitState("mail-login", identity).limited, true);
   const rows = db.prepare("select id, reason from login_logs where identity_hash = ?").all(identity);
   const run = promisify(execFile); const cwd = fileURLToPath(new URL("../..", import.meta.url));
   await run(process.execPath, ["scripts/recover-auth-source.mjs", identity], { cwd, env: { ...process.env } });
-  assert.equal(loginLimitState("admin-login", identity).limited, true);
+  assert.equal(loginLimitState("mail-login", identity).limited, true);
   await run(process.execPath, ["scripts/recover-auth-source.mjs", identity, "--apply"], { cwd, env: { ...process.env } });
-  assert.equal(loginLimitState("admin-login", identity).limited, false);
+  assert.equal(loginLimitState("mail-login", identity).limited, false);
   assert.deepEqual(db.prepare("select id, reason from login_logs where identity_hash = ?").all(identity), rows);
   assert.ok(db.prepare("select 1 from audit_logs where action = 'security.recover-source' and target_id = ?").get(identity));
   await assert.rejects(run(process.execPath, ["scripts/recover-auth-source.mjs", "all", "--apply"], { cwd, env: { ...process.env } }));
@@ -134,38 +120,6 @@ test("注册时间必须来自服务端，刚签发令牌不能立即消费", ()
   assert.equal(consumeFormToken("register", token, "bound-source", 2), false);
 });
 
-test("正确后台登录、每次挑战、重放拒绝与 HttpOnly/SameSite Cookie", async () => {
-  const source = "198.51.100.101";
-  const human = await challenge(source);
-  const first = await request(app).post("/api/admin/auth/login").set("x-real-ip", source).send({ ...credentials, ...human });
-  assert.equal(first.status, 200);
-  assert.match(first.headers["set-cookie"][0], /HttpOnly; SameSite=Lax/);
-  assert.equal((await request(app).post("/api/admin/auth/login").set("x-real-ip", source).send(credentials)).body.code, "human_required");
-  const replay = await request(app).post("/api/admin/auth/login").set("x-real-ip", source).send({ ...credentials, ...human });
-  assert.equal(replay.status, 429);
-  assert.equal(replay.body.code, "human_required");
-});
-
-test("管理员三次失败后固定冷却，正确验证码不能越过，拒绝不消费挑战或延长冷却", async () => {
-  const source = "198.51.100.102";
-  for (let index = 0; index < 3; index++) assert.equal((await login(source, { ...credentials, password: "wrong-test-password" })).status, 401);
-  const identity = fingerprint("admin-login", source);
-  const state = loginLimitState("admin-login", identity);
-  assert.equal(state.limit, 3);
-  assert.ok(state.retryAfterSeconds <= 1800 && state.retryAfterSeconds > 1790);
-  const until = db.prepare("select until_ms from security_cooldowns where identity_hash = ?").get(identity);
-  const human = await challenge(source);
-  for (let index = 0; index < 2; index++) {
-    const response = await request(app).post("/api/admin/auth/login").set("x-real-ip", source).send({ ...credentials, ...human });
-    assert.equal(response.body.code, "login_cooldown");
-    assert.equal(response.status, 429);
-    assert.ok(Number(response.headers["retry-after"]) > 0);
-    assert.deepEqual(db.prepare("select until_ms from security_cooldowns where identity_hash = ?").get(identity), until);
-  }
-  db.prepare("update security_cooldowns set until_ms = ? where identity_hash = ?").run(Date.now() - 1, identity);
-  assert.equal((await request(app).post("/api/admin/auth/login").set("x-real-ip", source).send({ ...credentials, ...human })).status, 200);
-});
-
 test("换来源攻击同一账号会升级验证，但不永久锁账号；规范化别名计数一致", async () => {
   const originalPing = MailboxSession.prototype.ping;
   let calls = 0;
@@ -183,7 +137,7 @@ test("换来源攻击同一账号会升级验证，但不永久锁账号；规�
     assert.equal(calls, 3);
     assert.equal(loginLimitState("mail-login", fingerprint("mail-login", source), "risk-user@example.test").limited, false);
     const verified = await request(app).post("/api/auth/login").set("x-real-ip", source)
-      .send({ account: "risk-user", password: "test-only-wrong", ...await challenge(source, false) });
+      .send({ account: "risk-user", password: "test-only-wrong", ...await challenge(source) });
     assert.equal(verified.status, 401);
     assert.equal(calls, 4);
   } finally { MailboxSession.prototype.ping = originalPing; }
@@ -213,19 +167,14 @@ test("来源窗口预约是原子的，拒绝请求不增加状态或延长窗�
   assert.equal(reserveBudget("unit-request", "a", policy), 0);
 });
 
-test("验证码签发洪泛被独立预算拦截，不继续生成 PNG 或新增挑战；后台与邮箱额度互不挤占", async () => {
-  const source = "198.51.100.121";
-  for (let index = 0; index < 6; index++) assert.equal((await request(app).get("/api/admin/human-check").set("x-real-ip", source)).status, 200);
-  const before = (db.prepare("select count(*) as n from human_challenges").get() as { n: number }).n;
-  const denied = await request(app).get("/api/admin/human-check").set("x-real-ip", source);
-  assert.equal(denied.body.code, "challenge_admin_rate_limited");
-  assert.ok(Number(denied.headers["retry-after"]) > 0);
-  assert.equal((db.prepare("select count(*) as n from human_challenges").get() as { n: number }).n, before);
-  assert.equal((await request(app).get("/api/auth/human-check?purpose=login").set("x-real-ip", source)).status, 200);
+test("验证码签发洪泛被独立预算拦截，不继续生成 PNG 或新增挑战", async () => {
   const mailSource = "198.51.100.122";
   for (let index = 0; index < 6; index++) assert.equal((await request(app).get("/api/auth/human-check?purpose=login").set("x-real-ip", mailSource)).status, 200);
-  assert.equal((await request(app).get("/api/auth/human-check?purpose=login").set("x-real-ip", mailSource)).body.code, "challenge_rate_limited");
-  assert.equal((await request(app).get("/api/admin/human-check").set("x-real-ip", mailSource)).status, 200);
+  const before = (db.prepare("select count(*) as n from human_challenges").get() as { n: number }).n;
+  const denied = await request(app).get("/api/auth/human-check?purpose=login").set("x-real-ip", mailSource);
+  assert.equal(denied.body.code, "challenge_rate_limited");
+  assert.ok(Number(denied.headers["retry-after"]) > 0);
+  assert.equal((db.prepare("select count(*) as n from human_challenges").get() as { n: number }).n, before);
 });
 
 test("验证码与表单令牌绑定来源、用途、TTL 并原子消费", () => {
@@ -280,14 +229,14 @@ test("多来源并发邮件校验只占八个全站槽，拒绝不触达邮局�
   } finally { release(); await Promise.allSettled(pending); MailboxSession.prototype.ping = originalPing; }
 });
 
-test("管理员校验全站四槽与同来源两槽，过期预约可回收且不冒充错误密码", () => {
-  const ids = Array.from({ length: 4 }, (_, i) => reserveLoginAttempt("admin-login", `unit-admin-source-${i}`, "phase2-admin"));
+test("邮件登录校验全站八槽与过期预约可回收，不冒充错误密码", () => {
+  const ids = Array.from({ length: 8 }, (_, i) => reserveLoginAttempt("mail-login", `unit-mail-source-${i}`, `u${i}@example.test`));
   assert.ok(ids.every((id) => id !== null));
-  assert.equal(reserveLoginAttempt("admin-login", "unit-admin-next", "phase2-admin"), null);
-  db.prepare("update security_leases set expires_ms = ? where scope = 'admin-login'").run(Date.now() - 1);
-  db.prepare("update login_logs set created_at = ? where scope = 'admin-login' and reason = 'pending'").run(new Date(Date.now() - 120001).toISOString());
-  const next = reserveLoginAttempt("admin-login", "unit-admin-next", "phase2-admin"); assert.ok(next);
-  assert.equal(failureCount("admin-login", "unit-admin-source-0", 600000), 0);
+  assert.equal(reserveLoginAttempt("mail-login", "unit-mail-next", "next@example.test"), null);
+  db.prepare("update security_leases set expires_ms = ? where scope = 'mail-login'").run(Date.now() - 1);
+  db.prepare("update login_logs set created_at = ? where scope = 'mail-login' and reason = 'pending'").run(new Date(Date.now() - 120001).toISOString());
+  const next = reserveLoginAttempt("mail-login", "unit-mail-next", "next@example.test"); assert.ok(next);
+  assert.equal(failureCount("mail-login", "unit-mail-source-0", 600000), 0);
   completeLoginAttempt(next!, true, "ok");
   for (const id of ids) completeLoginAttempt(id!, false, "interrupted");
 });
@@ -304,12 +253,12 @@ test("注册跨来源同账号去重、全站四槽和断线后租约清理", ()
 });
 
 test("匿名跨站提交/验证码获取拒绝，本站和无 Origin 的限流客户端保持兼容", async () => {
-  for (const path of ["/api/auth/login", "/api/auth/register", "/api/admin/auth/login"]) {
+  for (const path of ["/api/auth/login", "/api/auth/register", "/api/admin/security"]) {
     const rejected = await request(app).post(path).set("Origin", "https://evil.example").send({ password: "not-returned" });
     assert.equal(rejected.status, 403); assert.equal(rejected.body.code, "origin_rejected");
   }
-  assert.equal((await request(app).get("/api/admin/human-check").set("sec-fetch-site", "cross-site")).status, 403);
-  const local = await request(app).get("/api/admin/human-check").set("Host", "localhost:5191").set("Origin", "http://localhost:5191").set("x-real-ip", "198.51.100.150");
+  assert.equal((await request(app).get("/api/auth/human-check?purpose=login").set("sec-fetch-site", "cross-site")).status, 403);
+  const local = await request(app).get("/api/auth/human-check?purpose=login").set("Host", "localhost:5191").set("Origin", "http://localhost:5191").set("x-real-ip", "198.51.100.150");
   assert.equal(local.status, 200);
 });
 
@@ -329,39 +278,25 @@ test("注册伪造 elapsedMs 与跨来源令牌均失败，邀请码不被消费
 });
 
 test("后台策略独立保存、非法变更不部分提交，自动冷却可授权解除并保留日志", async () => {
-  const source = "198.51.100.153";
-  const human = await challenge(source);
-  const agent = request.agent(app);
-  const signed = await agent.post("/api/admin/auth/login").set("x-real-ip", source).send({ ...credentials, ...human });
-  assert.equal(signed.status, 200);
-  const csrf = signed.body.data.csrfToken;
-  assert.equal((await agent.patch("/api/admin/security").send({ adminLoginMaxFailures: 4 })).status, 403);
-  assert.equal((await agent.patch("/api/admin/security").set("x-csrf-token", csrf).send({ adminLoginMaxFailures: 4, adminLoginLockMinutes: 12 })).status, 200);
-  let settings = (await agent.get("/api/admin/security")).body.data;
-  assert.equal(settings.loginMaxFailures, 5); assert.equal(settings.adminLoginMaxFailures, 4); assert.equal(settings.adminLoginLockMinutes, 12);
-  assert.equal((await agent.patch("/api/admin/security").set("x-csrf-token", csrf).send({ adminLoginMaxFailures: 8, adminLoginLockMinutes: 0 })).status, 400);
-  settings = (await agent.get("/api/admin/security")).body.data;
-  assert.equal(settings.adminLoginMaxFailures, 4);
-  setSetting("admin_login_max_failures", "3"); setSetting("admin_login_lock_minutes", "30");
+  const adminGet = (path: string) => request(app).get(path).set("Cookie", adminSession.cookie);
+  const adminPatch = (path: string) => request(app).patch(path).set("Cookie", adminSession.cookie);
+  const adminPost = (path: string) => request(app).post(path).set("Cookie", adminSession.cookie);
+  assert.equal((await adminPatch("/api/admin/security").send({ loginMaxFailures: 6 })).status, 403);
+  assert.equal((await adminPatch("/api/admin/security").set("x-csrf-token", adminSession.csrf).send({ loginMaxFailures: 6, loginLockMinutes: 20 })).status, 200);
+  let settings = (await adminGet("/api/admin/security")).body.data;
+  assert.equal(settings.loginMaxFailures, 6); assert.equal(settings.loginLockMinutes, 20);
+  assert.equal("adminLoginMaxFailures" in settings, false);
+  assert.equal((await adminPatch("/api/admin/security").set("x-csrf-token", adminSession.csrf).send({ loginMaxFailures: 8, loginLockMinutes: 0 })).status, 400);
+  settings = (await adminGet("/api/admin/security")).body.data;
+  assert.equal(settings.loginMaxFailures, 6);
+  setSetting("login_max_failures", "5"); setSetting("login_lock_minutes", "15");
   const identity = fingerprint("mail-login", "198.51.100.154");
   for (let i = 0; i < 5; i++) recordLoginAttempt("mail-login", identity, "cooldown-test", false, "bad-credentials");
   assert.ok(listBlockedIdentities().some((row) => row.identity_hash === identity));
   const before = db.prepare("select reason from login_logs where identity_hash = ?").all(identity);
-  assert.equal((await agent.post("/api/admin/blocked-identities/unblock").set("x-csrf-token", csrf).send({ identityHash: identity })).status, 200);
+  assert.equal((await adminPost("/api/admin/blocked-identities/unblock").set("x-csrf-token", adminSession.csrf).send({ identityHash: identity })).status, 200);
   assert.deepEqual(db.prepare("select reason from login_logs where identity_hash = ?").all(identity), before);
   assert.equal(loginLimitState("mail-login", identity).limited, false);
-});
-
-test("再次登录轮换当前浏览器会话，旧 Cookie 失效而不吊销别的浏览器", async () => {
-  const source = "198.51.100.155";
-  const agent = request.agent(app);
-  const other = await login("198.51.100.156"); assert.equal(other.status, 200);
-  const first = await agent.post("/api/admin/auth/login").set("x-real-ip", source).send({ ...credentials, ...await challenge(source) });
-  const oldCookie = first.headers["set-cookie"][0].split(";")[0];
-  assert.equal((await agent.post("/api/admin/auth/login").set("x-real-ip", source).send({ ...credentials, ...await challenge(source) })).status, 200);
-  assert.equal((await request(app).get("/api/admin/auth/me").set("Cookie", oldCookie)).status, 401);
-  assert.equal((await agent.get("/api/admin/auth/me")).status, 200);
-  assert.equal((await request(app).get("/api/admin/auth/me").set("Cookie", other.headers["set-cookie"][0].split(";")[0])).status, 200);
 });
 
 test("冷却与预算跨 BFF 进程重启保持；测试验证码旁路在非测试环境启动失败", async () => {

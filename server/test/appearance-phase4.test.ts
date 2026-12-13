@@ -14,17 +14,13 @@ process.env.COOKIE_SECURE = '0';
 process.env.MADDY_RUNNER = 'disabled';
 const { createApp } = await import('../src/app.ts');
 const { default: request } = await import("./support/loopback-request.ts");
-const { createAdmin } = await import('../src/admin/accounts.ts');
-const { createAdminSession, createMailSession } = await import('../src/http/session.ts');
 const { db, setSetting } = await import('../src/db.ts');
+const { createTestAdminSession, createTestMailboxSession } = await import('./support/admin-session.ts');
 const run = promisify(execFile);
 const project = fileURLToPath(new URL('../..', import.meta.url));
 const app = createApp({ bootstrapAdmin: false, log: () => undefined });
-const admin = createAdmin('appearance-test', 'isolated-password-2026', 'superadmin');
-assert.equal(admin.ok, true);
-if (!admin.ok) throw new Error('test setup');
-const session = createAdminSession(admin.id, 'test', 'test');
-const cookie = `bm_admin=${session.token}`;
+const session = createTestAdminSession({ username: 'appearance-test', role: 'superadmin' });
+const cookie = session.cookie;
 const defaults = {
   schemaVersion: 1, revision: 0,
   notificationMotion: {
@@ -44,19 +40,17 @@ test('匿名UI配置最小默认值与ETag，不包含后台信息', async () =>
   assert.deepEqual((await request(app).get('/api/admin/appearance').set('Cookie', cookie)).body.data, defaults);
 });
 
-test('管理读写要求独立后台会话、权限及CSRF', async () => {
+test('管理读写要求已绑定管理员会话、权限及CSRF', async () => {
   for (const method of ['get', 'patch'] as const) assert.equal((await request(app)[method]('/api/admin/appearance').send(defaults)).status, 401);
-  const mail = createMailSession('isolated@example.test', 'test', 'test');
-  assert.equal((await request(app).patch('/api/admin/appearance').set('Cookie', `bm_session=${mail.token}`).set('x-csrf-token', mail.csrfToken).send(defaults)).status, 401);
+  const mail = createTestMailboxSession({ mailbox: 'isolated@example.test' });
+  assert.equal((await request(app).patch('/api/admin/appearance').set('Cookie', mail.cookie).set('x-csrf-token', mail.csrf).send(defaults)).status, 403);
   assert.equal((await request(app).patch('/api/admin/appearance').set('Cookie', cookie).send(defaults)).status, 403);
-  const reader = createAdmin('appearance-reader', 'isolated-password-2026', 'auditor');
-  assert.ok(reader.ok); if (!reader.ok) return;
-  const readSession = createAdminSession(reader.id, 'test', 'test');
-  for (const method of ['get', 'patch'] as const) assert.equal((await request(app)[method]('/api/admin/appearance').set('Cookie', `bm_admin=${readSession.token}`).set('x-csrf-token', readSession.csrfToken).send(defaults)).status, 403);
+  const readSession = createTestAdminSession({ username: 'appearance-reader', role: 'auditor' });
+  for (const method of ['get', 'patch'] as const) assert.equal((await request(app)[method]('/api/admin/appearance').set('Cookie', readSession.cookie).set('x-csrf-token', readSession.csrf).send(defaults)).status, 403);
 });
 
 const getSaved = async () => (await request(app).get('/api/admin/appearance').set('Cookie', cookie)).body.data;
-const patch = (body: unknown) => request(app).patch('/api/admin/appearance').set('Cookie', cookie).set('x-csrf-token', session.csrfToken).set('content-type', 'application/json').send(body);
+const patch = (body: unknown) => request(app).patch('/api/admin/appearance').set('Cookie', cookie).set('x-csrf-token', session.csrf).set('content-type', 'application/json').send(body);
 
 test('完整保存五类时长与0/最大边界，公开结果最小化，站点字段不受影响', async () => {
   setSetting('site_name', 'private-site-marker');
@@ -124,15 +118,13 @@ test('超大请求、无效JSON/UTF8和非JSON类型拒绝，配置保持完整'
 
 test('撤销会话或停用管理员立即拒绝写入，普通admin也没有系统写权限', async () => {
   for (const role of ['superadmin', 'admin'] as const) {
-    const account = createAdmin(`appearance-${role}`, 'isolated-password-2026', role);
-    assert.ok(account.ok); if (!account.ok) continue;
-    const active = createAdminSession(account.id, 'test', 'test');
-    const send = () => request(app).patch('/api/admin/appearance').set('Cookie', `bm_admin=${active.token}`).set('x-csrf-token', active.csrfToken).send(defaults);
+    const active = createTestAdminSession({ username: `appearance-${role}`, role });
+    const send = () => request(app).patch('/api/admin/appearance').set('Cookie', active.cookie).set('x-csrf-token', active.csrf).send(defaults);
     if (role === 'admin') assert.equal((await send()).status, 403);
-    db.prepare('update admin_users set is_active=0 where id=?').run(account.id);
-    assert.equal((await send()).status, 401);
-    db.prepare('update admin_users set is_active=1 where id=?').run(account.id);
-    db.prepare("update admin_sessions set revoked_at='2026-09-30' where id=?").run(active.id);
+    db.prepare('update admin_users set is_active=0 where id=?').run(active.admin!.id);
+    assert.equal((await send()).status, 403);
+    db.prepare('update admin_users set is_active=1 where id=?').run(active.admin!.id);
+    db.prepare("update mail_sessions set revoked_at='2026-09-30' where id=?").run(active.sessionId);
     assert.equal((await send()).status, 401);
   }
 });
@@ -140,12 +132,10 @@ test('撤销会话或停用管理员立即拒绝写入，普通admin也没有系
 test('两个管理员同时保存同一revision只允许一个成功，旧ETag失效与弱ETag列表匹配', async () => {
   const initial = await getSaved();
   const oldTag = (await request(app).get('/api/ui-config')).headers.etag;
-  const another = createAdmin('appearance-second', 'isolated-password-2026', 'superadmin');
-  assert.ok(another.ok); if (!another.ok) return;
-  const second = createAdminSession(another.id, 'test', 'test');
+  const second = createTestAdminSession({ username: 'appearance-second', role: 'superadmin' });
   const results = await Promise.all([
     patch({ ...initial, notificationMotion: { ...initial.notificationMotion, stackMs: 1 } }),
-    request(app).patch('/api/admin/appearance').set('Cookie', `bm_admin=${second.token}`).set('x-csrf-token', second.csrfToken)
+    request(app).patch('/api/admin/appearance').set('Cookie', second.cookie).set('x-csrf-token', second.csrf)
       .send({ ...initial, notificationMotion: { ...initial.notificationMotion, stackMs: 2 } }),
   ]);
   assert.deepEqual(results.map(r => r.status).sort(), [200, 409]);
@@ -280,7 +270,7 @@ test('阶段六真实本机HTTP：后台保存到公开读取到前端时间表�
     next.notificationMotion.types.loading.enterMs = 456;
     next.notificationMotion.stackMs = 1500;
     const saved = await fetch(origin + '/api/admin/appearance', { method: 'PATCH',
-      headers: { Cookie: cookie, 'x-csrf-token': session.csrfToken, 'content-type': 'application/json' }, body: JSON.stringify(next) });
+      headers: { Cookie: cookie, 'x-csrf-token': session.csrf, 'content-type': 'application/json' }, body: JSON.stringify(next) });
     assert.equal(saved.status, 200);
     const payload = await saved.json(); assert.equal(first.applySaved(payload.data), true);
     assert.deepEqual(captured, original);
@@ -290,7 +280,7 @@ test('阶段六真实本机HTTP：后台保存到公开读取到前端时间表�
     });
     await second.refresh(true); assert.equal(statuses.at(-1), 304);
     const stale = await fetch(origin + '/api/admin/appearance', { method: 'PATCH',
-      headers: { Cookie: cookie, 'x-csrf-token': session.csrfToken, 'content-type': 'application/json' }, body: JSON.stringify(original) });
+      headers: { Cookie: cookie, 'x-csrf-token': session.csrf, 'content-type': 'application/json' }, body: JSON.stringify(original) });
     assert.equal(stale.status, 409); assert.equal((await stale.json()).code, 'appearance_conflict');
     const row = db.prepare('select payload from ui_appearance where id=1').get() as { payload: string };
     db.prepare('update ui_appearance set payload=? where id=1').run('isolated-corrupt-config');

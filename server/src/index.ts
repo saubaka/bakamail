@@ -11,8 +11,6 @@ const cleanup = setInterval(() => {
   const now = new Date().toISOString();
   db.prepare("update mail_sessions set revoked_at = ? where expires_at < ? and revoked_at is null")
     .run(now, now);
-  db.prepare("update admin_sessions set revoked_at = ? where expires_at < ? and revoked_at is null")
-    .run(now, now);
   pruneExpiredRecords();
 }, 10 * 60_000);
 cleanup.unref();

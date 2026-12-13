@@ -7,13 +7,8 @@ export type BudgetPolicy = { sourceMinute: number; sourceHour: number; globalMin
 export const SECURITY_BUDGETS = {
   initialize: { sourceMinute: 5, sourceHour: 20, globalMinute: 20, globalHour: 100 },
   login: { sourceMinute: 20, sourceHour: 100, globalMinute: 200, globalHour: 2000 },
-  "admin-login": { sourceMinute: 10, sourceHour: 60, globalMinute: 100, globalHour: 1000 },
   challenge: { sourceMinute: 6, sourceHour: 30, globalMinute: 120, globalHour: 1000 },
-  "challenge-admin": { sourceMinute: 6, sourceHour: 30, globalMinute: 60, globalHour: 500 },
-  "human-verify-admin": { sourceMinute: 15, sourceHour: 60, globalMinute: 100, globalHour: 800 },
   "admin-turnstile": { sourceMinute: 10, sourceHour: 60, globalMinute: 60, globalHour: 300 },
-  "admin-totp": { sourceMinute: 8, sourceHour: 40, globalMinute: 80, globalHour: 400 },
-  "entry-probe": { sourceMinute: 20, sourceHour: 100, globalMinute: 200, globalHour: 1000 },
   "form-token": { sourceMinute: 6, sourceHour: 30, globalMinute: 60, globalHour: 500 },
   "human-verify": { sourceMinute: 15, sourceHour: 60, globalMinute: 200, globalHour: 1500 },
   register: { sourceMinute: 6, sourceHour: 100, globalMinute: 30, globalHour: 100 },
@@ -34,7 +29,7 @@ export function enforceBudget(bucket: keyof typeof SECURITY_BUDGETS, identity: s
   if (seconds) throw new SecurityBudgetError(`${bucket.replaceAll("-", "_")}_rate_limited`, seconds);
 }
 
-export function anonymousRequestBudget(bucket: "login" | "admin-login" | "register") {
+export function anonymousRequestBudget(bucket: "login" | "register") {
   return (request: Request, _response: Response, next: NextFunction): void => {
     enforceBudget(bucket, fingerprint("auth-source", clientAddress(request.headers, request.socket.remoteAddress)));
     next();

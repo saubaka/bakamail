@@ -30,7 +30,8 @@ test("隐私条款页复用主题令牌、动态站点名与固定版权行，�
   assert.match(template, /© \{\{ year \}\} saubaka\. BakaMail\./);
   assert.doesNotMatch(style, /#[\da-f]{3,8}\b|\brgba?\(|\bhsla?\(/i, "样式只用主题令牌");
   assert.equal(style.split("{").length, style.split("}").length, "大括号配对");
-  for (const fact of ["bm_session", "bm_admin", "bm_bakaid", "openid username name", "AES-256-GCM", "90 天", "30 天", "35 天", "Maddy", "Turnstile"]) {
+  for (const fact of ["bm_session", "bm_bakaid", "openid username name", "AES-256-GCM", "90 天", "30 天", "35 天", "Maddy", "Turnstile"]) {
     assert.ok(template.includes(fact), `隐私条款需说明 ${fact}`);
   }
+  assert.doesNotMatch(template, /bm_admin/, "隐私条款不再列出已废弃的独立后台会话 Cookie");
 });

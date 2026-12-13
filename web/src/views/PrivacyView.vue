@@ -13,7 +13,7 @@
       <header v-intro-reveal class="privacy-head intro-reveal--split" aria-labelledby="privacy-title">
         <span class="intro-project-name intro-stagger" style="--i: 0">{{ siteInfo.siteName }}</span>
         <h1 id="privacy-title" class="intro-stagger" style="--i: 1">隐私条款</h1>
-        <p class="privacy-date intro-stagger" style="--i: 2">更新日期：2026 年 12 月 11 日</p>
+        <p class="privacy-date intro-stagger" style="--i: 2">更新日期：2026 年 12 月 12 日</p>
         <p class="privacy-lead intro-stagger" style="--i: 3">这里说明 {{ siteInfo.siteName }} 实际收集、保存和发送哪些数据，保存多久，以及怎么删除。</p>
       </header>
 
@@ -42,9 +42,8 @@
         <section v-intro-reveal class="card privacy-section intro-reveal--split" aria-labelledby="p-session">
           <h2 id="p-session" class="intro-stagger" style="--i: 0">登录会话与 Cookie</h2>
           <ul class="intro-stagger" style="--i: 1">
-            <li><code>bm_session</code>：邮箱网页会话 Cookie（HttpOnly、SameSite=Lax，默认 7 天有效）。数据库只存它的 HMAC-SHA256 散列、CSRF 令牌、邮箱地址、来源指纹（IP 经站点密钥计算的单向 HMAC，不存原始 IP）、浏览器 User-Agent（最多前 200 字符）、创建时间、最近活跃时间与到期时间。</li>
-            <li><code>bm_admin</code>：管理后台会话 Cookie（仅管理员使用，默认无操作 30 分钟过期）。</li>
-            <li><code>bm_bakaid</code> 与 <code>bm_bakaid_pending</code>：仅在使用 Baka ID 登录、连接或注册时临时下发（HttpOnly、SameSite=Lax，分别最多 10 分钟和 30 分钟）。</li>
+            <li><code>bm_session</code>：统一网页会话 Cookie（HttpOnly、SameSite=Lax，默认 7 天有效），管理员进入后台也共用此会话。数据库只存它的 HMAC-SHA256 散列、CSRF 令牌、邮箱地址、来源指纹（IP 经站点密钥计算的单向 HMAC，不存原始 IP）、浏览器 User-Agent（最多前 200 字符）、创建时间、最近活跃时间与到期时间。</li>
+            <li><code>bm_bakaid</code> 与 <code>bm_bakaid_pending</code>：仅在使用 Baka ID 登录、连接、注册或初始化绑定时临时下发（HttpOnly、SameSite=Lax，分别最多 10 分钟和 30 分钟）。</li>
             <li>本站没有广告、统计或第三方跟踪 Cookie。</li>
             <li>浏览器本地存储（<code>localStorage</code>）会保存：当前邮箱的文件夹与最近邮件列表摘要缓存（不含正文与附件，最多 7 天且不超过 2 MB，退出登录时清除）、侧栏展开状态以及动效与性能偏好。这些数据只留在你的浏览器里，不会上传给服务器。</li>
           </ul>

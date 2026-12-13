@@ -39,14 +39,12 @@ test("错误代码给出可读解释，未知代码原样保留便于排查", ()
   assert.match(turnstileErrorText(), /重试/);
 });
 
-test("验证码组件：由服务端响应决定采用 Turnstile，后台登录永远忽略它；令牌一次一换", () => {
+test("验证码组件：由服务端响应决定采用 Turnstile，令牌一次一换，不再包含已废弃的独立后台登录分支", () => {
   const human = source("components/HumanCheck.vue");
-  assert.match(human, /!props\.admin && data\.provider === "turnstile"/);
+  assert.match(human, /data\.provider === "turnstile" && data\.siteKey/);
+  assert.doesNotMatch(human, /\/api\/admin\/human-check|props\.admin/);
   assert.match(human, /<TurnstileWidget[\s\S]*v-model:token="answer"[\s\S]*:action="purpose"/);
   assert.match(human, /widgetRef\.value\?\.reset\(\)/);
-  const admin = source("views/admin/AdminLoginView.vue");
-  assert.doesNotMatch(admin, /Turnstile/i);
-  assert.match(admin, /<HumanCheck[^>]*\badmin\b/);
   assert.match(human, /defineExpose\(\{ refresh, load, invalidate \}\)/);
 });
 
@@ -68,7 +66,10 @@ test("后台人机验证面板：路由需要安全写权限，入口在安全�
   const model = source("admin/navModel.ts");
   assert.match(model, /name: "admin-human-check", label: "人机验证"[^}]*permission: "system\.security\.write"[^}]*section: "security"/);
   const view = source("views/admin/HumanVerificationView.vue");
-  assert.match(view, /<li class="is-fixed">\s*<span>后台登录<\/span>\s*<span class="hv-routes__state">内建验证码<\/span>\s*<span class="hv-routes__fixed">固定<\/span>/);
+  assert.doesNotMatch(view, /后台登录/);
+  assert.match(view, /label: "邮箱登录"/);
+  assert.match(view, /label: "注册新邮箱"/);
+  assert.match(view, /label: "申请重置密码"/);
   assert.match(view, /function adopt\([\s\S]*secret\.value = "";/);
   assert.doesNotMatch(view, /secret\.value = (next|state)/);
   assert.match(view, /confirmDialog\(\{\s*title: "启用 Turnstile"/);

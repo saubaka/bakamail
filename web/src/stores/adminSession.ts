@@ -2,9 +2,11 @@ import { defineStore } from "pinia";
 import { ApiError, api, setCsrfToken } from "../api.ts";
 import { SessionRequests } from "../auth/sessionRequests.ts";
 
-type AdminMe = {
+export type AdminMe = {
+  id?: number;
   username: string;
   displayName: string;
+  mailbox?: string;
   role: "superadmin" | "admin" | "auditor";
   permissions: string[];
   csrfToken: string;
@@ -69,9 +71,12 @@ export const useAdminSessionStore = defineStore("admin-session", {
       try {
         await api("/api/admin/auth/logout", { method: "POST" });
       } catch (error) {
-        if (!(error instanceof ApiError && error.status === 401)) throw error;
+        if (!(error instanceof ApiError && (error.status === 401 || error.status === 403))) throw error;
       }
-      if (runtime(this).generation === generation) this.clear();
+      if (runtime(this).generation === generation) {
+        setCsrfToken("");
+        this.clear();
+      }
     },
   },
 });

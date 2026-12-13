@@ -52,8 +52,8 @@ test("找不到的文件：浏览器打开得到统一风格的 404 页，脚本
   assert.equal(bare.headers["cache-control"], "no-store");
 });
 
-test("已退役的旧后台地址：浏览器打开得到同样的统一 404 页，没有任何后台线索；其他请求仍是纯文本", async () => {
-  for (const path of ["/admin", "/admin/login", "/ADMIN/accounts", "/admin/old.js"]) {
+test("已退役的旧独立后台地址：浏览器打开得到同样的统一 404 页，没有任何后台线索；其他请求仍是纯文本", async () => {
+  for (const path of ["/bakaadmin", "/bakaadmin/login", "/BAKAADMIN/accounts", "/bakaadmin/old.js"]) {
     const page = await request(app).get(path).set(HTML);
     assert.equal(page.status, 404, path);
     assert.match(page.text, /找不到这个页面/, path);
@@ -81,7 +81,7 @@ test("未知地址返回真正的 404 状态（页面外壳照常下发，前端
   }
   const statuses = new Set<number>();
   const bodies = new Set<string>();
-  for (const path of ["/nope", "/bakaadmin", "/bakaadmin/overview", "/x/y/z", "/mailx", "/some-secret-entry"]) {
+  for (const path of ["/nope", "/admin", "/admin/overview", "/x/y/z", "/mailx", "/some-secret-entry"]) {
     const response = await request(app).get(path).set(HTML);
     statuses.add(response.status);
     assert.match(response.text, /<div id="app"><\/div>/, `${path} 仍然下发页面外壳，前端据此显示内容`);

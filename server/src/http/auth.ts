@@ -1,23 +1,17 @@
 import type { NextFunction, Request, Response } from "express";
-import {
-  ADMIN_COOKIE,
-  MAIL_COOKIE,
-  findAdminSession,
-  findMailSession,
-  type AdminSessionRow,
-} from "./session.ts";
+import { MAIL_COOKIE, findMailSession, type MailSessionRow } from "./session.ts";
 import { fail, parseCookies } from "./kit.ts";
 import { getSession } from "../mail/registry.ts";
 import type { MailboxSession } from "../mail/session.ts";
-import { findAdminById, hasPermission, type AdminRole, type AdminUser } from "../admin/accounts.ts";
+import { hasPermission, resolveAdminForMailbox, type AdminRole, type AdminUser } from "../admin/accounts.ts";
 
 export type MailContext = {
-  sessionRow: ReturnType<typeof findMailSession> & object;
+  sessionRow: MailSessionRow;
   session: MailboxSession;
 };
 
 export type AdminContext = {
-  sessionRow: AdminSessionRow;
+  sessionRow: MailSessionRow;
   admin: AdminUser;
   role: AdminRole;
 };
@@ -63,25 +57,38 @@ export function requireCsrf(request: Request, response: Response, next: NextFunc
 
 export function requireAdmin(request: Request, response: Response, next: NextFunction): void {
   const cookies = parseCookies(request);
-  const row = findAdminSession(cookies[ADMIN_COOKIE] ?? "");
+  const row = findMailSession(cookies[MAIL_COOKIE] ?? "");
   if (!row) {
-    fail(response, 401, "后台登录已失效，请重新登录");
+    fail(response, 401, "登录已失效，请重新登录");
     return;
   }
-  const admin = findAdminById(row.admin_id);
-  if (!admin || !admin.is_active) {
-    fail(response, 401, "管理员账号不可用");
+  const session = getSession(row.id);
+  if (!session) {
+    fail(response, 401, "服务已重启，请重新登录");
     return;
   }
+  const admin = resolveAdminForMailbox(row.mailbox);
+  if (!admin) {
+    fail(response, 403, "没有管理员权限");
+    return;
+  }
+  request.mail = { sessionRow: row, session };
   request.admin = { sessionRow: row, admin, role: admin.role };
   next();
+}
+
+export function hasAdminSession(request: Request): boolean {
+  const cookies = parseCookies(request);
+  const row = findMailSession(cookies[MAIL_COOKIE] ?? "");
+  if (!row || !getSession(row.id)) return false;
+  return Boolean(resolveAdminForMailbox(row.mailbox));
 }
 
 export function requirePermission(code: string) {
   return (request: Request, response: Response, next: NextFunction): void => {
     const context = request.admin;
     if (!context) {
-      fail(response, 401, "需要后台登录");
+      fail(response, 401, "需要管理员登录");
       return;
     }
     if (!hasPermission(context.role, code)) {

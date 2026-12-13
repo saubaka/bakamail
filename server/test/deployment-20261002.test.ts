@@ -27,10 +27,10 @@ test("Docker 代理只信任明确地址，不信任整段内网或伪造来源"
 
 test("生产 HTTPS Origin 可获取挑战，跨站请求仍拒绝", async () => {
   const app = createApp({bootstrapAdmin:false});
-  const valid = await request(app).get("/api/admin/human-check").set("Origin", "https://mail.example.test");
+  const valid = await request(app).get("/api/auth/human-check?purpose=login").set("Origin", "https://mail.example.test");
   assert.equal(valid.status, 200);
   assert.ok(valid.body.data.image.startsWith("data:image/"));
-  const invalid = await request(app).get("/api/admin/human-check").set("Origin", "https://other.example");
+  const invalid = await request(app).get("/api/auth/human-check?purpose=login").set("Origin", "https://other.example");
   assert.equal(invalid.status, 403);
   assert.equal(invalid.body.code, "origin_rejected");
 });

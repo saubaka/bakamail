@@ -25,6 +25,8 @@ RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 
 COPY server/src ./server/src
 COPY shared ./shared
+COPY scripts/bind-bakaid-admin.mjs ./scripts/bind-bakaid-admin.mjs
+COPY scripts/recover-auth-source.mjs ./scripts/recover-auth-source.mjs
 COPY --from=build /app/web/dist ./web/dist
 
 EXPOSE 8790

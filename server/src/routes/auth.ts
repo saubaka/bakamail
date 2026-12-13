@@ -12,8 +12,9 @@ import {
   sendJson,
   sessionCookie,
 } from "../http/kit.ts";
-import { MAIL_COOKIE, createMailSession, findMailSession, revokeMailSession, revokeMailSessionsFor } from "../http/session.ts";
+import { LEGACY_ADMIN_COOKIE, MAIL_COOKIE, createMailSession, findMailSession, revokeMailSession, revokeMailSessionsFor } from "../http/session.ts";
 import { requireCsrf, requireMail } from "../http/auth.ts";
+import { markAdminLogin, permissionList, resolveAdminForMailbox } from "../admin/accounts.ts";
 import { issueHumanCheck } from "../security/humanCheck.ts";
 import { checkPublicHuman } from "../security/publicHuman.ts";
 import { TURNSTILE_NONCE, turnstileFor, type TurnstilePurpose } from "../security/turnstile.ts";
@@ -157,8 +158,10 @@ authRouter.post("/login", anonymousRequestBudget("login"), async (request, respo
     });
     appendCookie(response, sessionCookie(MAIL_COOKIE, created.token, config.session.mailDays * 24 * 60 * 60));
     const bakaid = afterPasswordLogin(request, response, account, password);
+    const admin = resolveAdminForMailbox(account);
+    if (admin) markAdminLogin(admin.id);
     ok(response, { mailbox: account, csrfToken: created.csrfToken, expiresAt: created.expiresAt,
-      bakaidLinked: bakaid.linked, bakaidTaken: bakaid.taken });
+      bakaidLinked: bakaid.linked, bakaidTaken: bakaid.taken, isAdmin: Boolean(admin) });
   } finally {
     if (!finalized) completeLoginAttempt(attemptId, attemptSuccess, attemptReason);
   }
@@ -171,6 +174,7 @@ authRouter.post("/logout", requireMail, requireCsrf, async (request, response) =
     await dropSession(context.sessionRow.id);
   }
   clearCookie(response, MAIL_COOKIE);
+  clearCookie(response, LEGACY_ADMIN_COOKIE);
   ok(response, { loggedOut: true });
 });
 
@@ -187,12 +191,14 @@ authRouter.post("/logout-all", requireMail, requireCsrf, async (request, respons
     requestId: requestId(request),
   });
   clearCookie(response, MAIL_COOKIE);
+  clearCookie(response, LEGACY_ADMIN_COOKIE);
   ok(response, { revoked, dropped });
 });
 
 authRouter.get("/me", requireMail, async (request, response) => {
   const context = request.mail;
   if (!context) return;
+  const admin = resolveAdminForMailbox(context.sessionRow.mailbox);
   ok(response, {
     mailbox: context.sessionRow.mailbox,
     domain: config.mail.domain,
@@ -200,6 +206,14 @@ authRouter.get("/me", requireMail, async (request, response) => {
     expiresAt: context.sessionRow.expires_at,
     liveConnections: liveSessionCount(),
     maxMessageBytes: config.mail.maxMessageBytes,
+    admin: admin
+      ? {
+          username: admin.username,
+          displayName: admin.display_name,
+          role: admin.role,
+          permissions: permissionList(admin.role),
+        }
+      : null,
   });
 });
 
@@ -559,6 +573,8 @@ export async function openMailboxSession(request: Request, response: Response, a
   recordAudit({ actorType: "mailbox", actor: account, action: "mailbox.login", summary,
     requestId: requestId(request), identityHash: identity });
   appendCookie(response, sessionCookie(MAIL_COOKIE, created.token, config.session.mailDays * 24 * 60 * 60));
+  const admin = resolveAdminForMailbox(account);
+  if (admin) markAdminLogin(admin.id);
   return "ok";
 }
 

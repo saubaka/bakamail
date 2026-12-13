@@ -2,10 +2,9 @@ import { api } from "./client.ts";
 
 // Baka ID 登录相关的接口。跳转到 Baka ID 的地址由服务器生成，浏览器只负责打开它。
 
-export type BakaIdConfig = { login: boolean; adminLogin: boolean };
+export type BakaIdConfig = { login: boolean };
 export type BakaIdPending = { username: string; name: string; expiresAt: string };
 export type MailboxBakaIdLink = { username: string; name: string; passwordState: "ok" | "stale"; linkedAt: string; lastLoginAt: string };
-export type AdminBakaIdLink = { username: string; name: string; linkedAt: string; lastLoginAt: string };
 
 export const loadBakaIdConfig = (): Promise<BakaIdConfig> => api("/api/bakaid/config", { quiet: true });
 
@@ -28,21 +27,12 @@ export const startMailboxBakaIdLink = (password: string): Promise<{ url: string 
   api("/api/bakaid/link", { method: "POST", body: { password } });
 export const unlinkMailboxBakaId = (): Promise<{ unlinked: boolean }> => api("/api/bakaid/link", { method: "DELETE" });
 
-export const startAdminBakaIdLogin = (entry: string): Promise<{ url: string }> =>
-  api("/api/admin/auth/bakaid/start", { method: "POST", body: { entry } });
-export const loadAdminBakaId = (): Promise<{ available: boolean; adminLogin: boolean; totpRequired: boolean; link: AdminBakaIdLink | null }> =>
-  api("/api/admin/auth/bakaid");
-export const startAdminBakaIdLink = (password: string, code: string): Promise<{ url: string }> =>
-  api("/api/admin/auth/bakaid/link", { method: "POST", body: { password, code } });
-export const unlinkAdminBakaId = (): Promise<{ unlinked: boolean }> => api("/api/admin/auth/bakaid", { method: "DELETE" });
-
 export type BakaIdSettings = {
   enabled: boolean;
   issuer: string;
   defaultIssuer: string;
   clientId: string;
   hasSecret: boolean;
-  adminLogin: boolean;
   verified: boolean;
   verifiedAt: string;
   updatedAt: string;
@@ -54,7 +44,7 @@ export type BakaIdSettings = {
 };
 
 export const loadBakaIdSettings = (): Promise<BakaIdSettings> => api("/api/admin/bakaid");
-export const saveBakaIdSettings = (body: Partial<{ enabled: boolean; issuer: string; clientId: string; secret: string; adminLogin: boolean }>): Promise<BakaIdSettings> =>
+export const saveBakaIdSettings = (body: Partial<{ enabled: boolean; issuer: string; clientId: string; secret: string }>): Promise<BakaIdSettings> =>
   api("/api/admin/bakaid", { method: "PUT", body });
 export const checkBakaIdSettings = (): Promise<BakaIdSettings & { check: { ok: boolean; keys: number } }> =>
   api("/api/admin/bakaid/check", { method: "POST" });
@@ -68,6 +58,7 @@ export const BAKAID_TOAST_TONE = { good: "success", info: "info", bad: "error" }
 /** 回到本站时地址里带的结果（?bakaid=…）对应的说明 */
 export const BAKAID_RESULTS: Record<string, { tone: "good" | "info" | "bad"; text: string }> = {
   linked: { tone: "good", text: "已连接 Baka ID" },
+  "setup-done": { tone: "good", text: "初始化完成，已将你的 Baka ID 设为超级管理员；登录邮箱后即可在侧栏进入后台" },
   cancelled: { tone: "info", text: "已取消，没有连接 Baka ID" },
   expired: { tone: "bad", text: "这次跳转已过期，请重新开始" },
   failed: { tone: "bad", text: "Baka ID 登录没有完成，请重新开始" },

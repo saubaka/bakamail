@@ -15,18 +15,15 @@ process.env.SECRET_KEY = 'isolated-display-config-test-secret'; process.env.COOK
 process.env.MADDY_RUNNER = 'disabled';
 const { createApp } = await import('../src/app.ts');
 const { default: request } = await import("./support/loopback-request.ts");
-const { createAdmin } = await import('../src/admin/accounts.ts');
-const { createAdminSession, createMailSession } = await import('../src/http/session.ts');
 const { db, setSetting } = await import('../src/db.ts');
+const { createTestAdminSession, createTestMailboxSession } = await import('./support/admin-session.ts');
 const app = createApp({ bootstrapAdmin: false, log: () => undefined });
-const admin = createAdmin('display-config-test', 'isolated-config-test-password', 'superadmin');
-assert.ok(admin.ok); if (!admin.ok) throw new Error('isolated setup');
-const session = createAdminSession(admin.id, 'test', 'test');
-const cookie = `bm_admin=${session.token}`;
+const session = createTestAdminSession({ username: 'display-config-test', role: 'superadmin' });
+const cookie = session.cookie;
 const pubPath = '/api/ui-config?schemaVersion=2', adminPath = '/api/admin/appearance?schemaVersion=2';
 const getV2 = async (): Promise<UiConfigV2> => (await request(app).get(adminPath).set('Cookie', cookie)).body.data;
 const patch = (body: unknown, path = '/api/admin/appearance') => request(app).patch(path)
-  .set('Cookie', cookie).set('x-csrf-token', session.csrfToken).set('content-type', 'application/json').send(body);
+  .set('Cookie', cookie).set('x-csrf-token', session.csrf).set('content-type', 'application/json').send(body);
 const row = () => db.prepare('select schema_version, revision, payload, updated_at from ui_appearance where id=1').get();
 const audits = () => db.prepare("select summary from audit_logs where action='appearance.update' order by id").all();
 function insert(config: UiConfig | UiConfigV2) {
@@ -114,23 +111,22 @@ test('v1/v2 ETag隔离，弱标签列表匹配，显示变化即使revision不�
   assert.equal((await request(app).get('/api/ui-config').set('If-None-Match', old.headers.etag)).status, 304);
 });
 
-test('v2沿用独立后台会话/系统写权限/CSRF，普通邮箱和普通管理员不能修改', async () => {
+test('v2沿用统一管理员鉴权/系统写权限/CSRF，普通邮箱和普通管理员不能修改', async () => {
   assert.equal((await request(app).get(adminPath)).status, 401);
   assert.equal((await request(app).patch(adminPath).send(defaultUiConfigV2())).status, 401);
-  const mail = createMailSession('display-isolated@example.test', 'test', 'test');
-  assert.equal((await request(app).patch(adminPath).set('Cookie', `bm_session=${mail.token}`)
-    .set('x-csrf-token', mail.csrfToken).send(defaultUiConfigV2())).status, 401);
+  const mail = createTestMailboxSession({ mailbox: 'display-isolated@example.test' });
+  assert.equal((await request(app).patch(adminPath).set('Cookie', mail.cookie)
+    .set('x-csrf-token', mail.csrf).send(defaultUiConfigV2())).status, 403);
   assert.equal((await request(app).patch(adminPath).set('Cookie', cookie).send(defaultUiConfigV2())).status, 403);
   for (const role of ['admin', 'auditor'] as const) {
-    const account = createAdmin(`display-${role}`, 'isolated-config-test-password', role); assert.ok(account.ok); if (!account.ok) throw new Error('setup');
-    const active = createAdminSession(account.id, 'test', 'test');
+    const active = createTestAdminSession({ username: `display-${role}`, role });
     for (const method of ['get', 'patch'] as const) assert.equal((await request(app)[method](adminPath)
-      .set('Cookie', `bm_admin=${active.token}`).set('x-csrf-token', active.csrfToken).send(defaultUiConfigV2())).status, 403);
-    db.prepare('update admin_users set is_active=0 where id=?').run(account.id);
-    assert.equal((await request(app).get(adminPath).set('Cookie', `bm_admin=${active.token}`)).status, 401);
-    db.prepare('update admin_users set is_active=1 where id=?').run(account.id);
-    db.prepare("update admin_sessions set revoked_at='isolated-revoked' where id=?").run(active.id);
-    assert.equal((await request(app).get(adminPath).set('Cookie', `bm_admin=${active.token}`)).status, 401);
+      .set('Cookie', active.cookie).set('x-csrf-token', active.csrf).send(defaultUiConfigV2())).status, 403);
+    db.prepare('update admin_users set is_active=0 where id=?').run(active.admin!.id);
+    assert.equal((await request(app).get(adminPath).set('Cookie', active.cookie)).status, 403);
+    db.prepare('update admin_users set is_active=1 where id=?').run(active.admin!.id);
+    db.prepare("update mail_sessions set revoked_at='isolated-revoked' where id=?").run(active.sessionId);
+    assert.equal((await request(app).get(adminPath).set('Cookie', active.cookie)).status, 401);
   }
   assert.equal(row(), undefined);
 });
@@ -244,7 +240,7 @@ test('真实本机HTTP：v2后台保存→两客户端读取/304→旧编辑保�
   try {
     const current = defaultUiConfigV2(); current.notificationDisplay.types.error = { mode: 'timed', durationMs: 3000 };
     const saved = await fetch(origin + adminPath, { method: 'PATCH', headers: { Cookie: cookie,
-      'x-csrf-token': session.csrfToken, 'content-type': 'application/json' }, body: JSON.stringify(current) });
+      'x-csrf-token': session.csrf, 'content-type': 'application/json' }, body: JSON.stringify(current) });
     assert.equal(saved.status, 200); const expected: UiConfigV2 = (await saved.json()).data;
     await Promise.all(clients.map(client => client.refresh(true)));
     clients.forEach(client => assert.deepEqual(client.snapshotV2(), expected));
@@ -270,7 +266,7 @@ test('阶段4真实编辑器→本机BFF完整v2保存→公开新通知快照�
   const editor = createNotificationAppearanceEditor({ request: async (path, options) => {
     if (options.method) writes++;
     const response = await fetch(origin + path, { method: options.method ?? 'GET', signal: options.signal,
-      headers: { Cookie: cookie, 'x-csrf-token': session.csrfToken, 'content-type': 'application/json' },
+      headers: { Cookie: cookie, 'x-csrf-token': session.csrf, 'content-type': 'application/json' },
       body: options.body ? JSON.stringify(options.body) : undefined });
     const payload = await response.json();
     if (!response.ok) throw Object.assign(new Error(payload.error), { status: response.status });
@@ -309,7 +305,7 @@ test('阶段6真实HTTP保存→公开客户端→中央DOM实时时钟，收起
     const value = defaultUiConfigV2();
     for (const tone of ['success','info','warning','error'] as const) value.notificationDisplay.types[tone] = { mode:'timed',durationMs:1000 };
     value.notificationDisplay.types.loading = { mode:'timedHide',durationMs:1000 };
-    const saved = await fetch(origin + adminPath, { method:'PATCH', headers:{Cookie:cookie,'x-csrf-token':session.csrfToken,'content-type':'application/json'},body:JSON.stringify(value) });
+    const saved = await fetch(origin + adminPath, { method:'PATCH', headers:{Cookie:cookie,'x-csrf-token':session.csrf,'content-type':'application/json'},body:JSON.stringify(value) });
     assert.equal(saved.status,200); const expected:UiConfigV2 = (await saved.json()).data;
     await client.refresh(true); applySavedUiConfig(client.snapshotV2());
     const notice = notify('HTTP保存后的普通错误','error')!; await flush();

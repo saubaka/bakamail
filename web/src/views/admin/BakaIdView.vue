@@ -5,7 +5,7 @@
         <div>
           <span class="eyebrow">登录方式</span>
           <h2>接入设置</h2>
-          <p>让用户用 Baka ID 登录邮箱，管理员也可以用它登录后台。本站只保存 Baka ID 给出的账号标识，不保存 Baka ID 的密码或令牌。</p>
+          <p>让用户用 Baka ID 登录邮箱，管理员身份也直接绑定到 Baka ID。本站只保存 Baka ID 给出的账号标识，不保存 Baka ID 的密码或令牌。</p>
         </div>
         <span class="badge" :class="[badge.tone, { 'is-pending': !state && !error }]">{{ badge.label }}</span>
       </div>
@@ -62,16 +62,9 @@
           </div>
           <ul class="bi-rows">
             <li>
-              <span><strong>邮箱登录</strong><small>登录页显示「使用 Baka ID 登录」，用户可以在邮箱设置里连接</small></span>
+              <span><strong>邮箱登录</strong><small>登录页显示「使用 Baka ID 登录」，用户可以在邮箱设置里连接；已授权为管理员的 Baka ID 登录对应邮箱后可进入后台</small></span>
               <label class="bi-switch" :class="{ 'is-locked': !state.verified && !state.enabled }">
                 <input type="checkbox" :checked="state.enabled" :disabled="working || (!state.verified && !state.enabled)" aria-label="开启 Baka ID 登录" @change="toggle('enabled', ($event.target as HTMLInputElement).checked)" />
-                <span class="bi-switch__track" aria-hidden="true"></span>
-              </label>
-            </li>
-            <li>
-              <span><strong>后台登录</strong><small>后台登录页也显示，只有在「安全中心」连接过的管理员可以用；开启二步验证的仍要动态码</small></span>
-              <label class="bi-switch">
-                <input type="checkbox" :checked="state.adminLogin" :disabled="working" aria-label="后台也可以用 Baka ID 登录" @change="toggle('adminLogin', ($event.target as HTMLInputElement).checked)" />
                 <span class="bi-switch__track" aria-hidden="true"></span>
               </label>
             </li>
@@ -126,7 +119,7 @@ const formatTime = (value: string) => value ? new Date(value).toLocaleString("zh
 const badge = computed(() => {
   const s = state.value;
   if (!s) return { label: error.value ? "未读取" : "读取中", tone: "badge--gray" };
-  if (s.active) return { label: s.adminLogin ? "已开启（含后台）" : "已开启", tone: "badge--mint" };
+  if (s.active) return { label: "已开启", tone: "badge--mint" };
   if (s.enabled) return { label: "已暂停", tone: "badge--gray" };
   if (s.verified) return { label: "连接正常，未开启", tone: "badge--blue" };
   return { label: s.clientId ? "未通过检查" : "未设置", tone: "badge--gray" };
@@ -173,7 +166,7 @@ async function check(): Promise<void> {
   await run("check", () => checkBakaIdSettings(), "连接正常");
 }
 
-async function toggle(key: "enabled" | "adminLogin", value: boolean): Promise<void> {
+async function toggle(key: "enabled", value: boolean): Promise<void> {
   const ok = await run("toggle", () => saveBakaIdSettings({ [key]: value }), value ? "已开启" : "已关闭");
   if (!ok && state.value) state.value = { ...state.value };
 }

@@ -1,30 +1,38 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createMemoryHistory, createRouter } from "vue-router";
-import { adminPathProblem, adminPagePaths, configureAdminPaths, safeAdminDestination, LEGACY_ADMIN_BASE } from "../../shared/adminPaths.ts";
-import { createAdminRoutes } from "../src/auth/adminRoutes.ts";
+import { ADMIN_BASE, ADMIN_PAGE_PATHS, isAdminPath, isLegacyAdminPath, safeAdminDestination } from "../../shared/adminPaths.ts";
+import { adminRoutes } from "../src/auth/adminRoutes.ts";
 
-test("自定义路径严格限制为无碰撞的单层字面路径", () => {
-  for (const base of ["/my-console", "/admin_2026", "/abc"]) assert.equal(adminPathProblem(base), "");
-  for (const base of ["/admin", "/mail", "/api", "/setup", "/assets", "/login", "/test", "/ABCD", "/a", "/123", "/foo/bar", "/foo/", "/foo?bar", "/foo%20bar", "//evil.test", "/foo\\bar", null]) assert.ok(adminPathProblem(base), String(base));
+test("管理后台路径固定收归 /admin/*，不再保留 /bakaadmin 独立入口", () => {
+  assert.equal(ADMIN_BASE, "/admin");
+  assert.equal(isAdminPath("/admin"), true);
+  assert.equal(isAdminPath("/admin/overview"), true);
+  assert.equal(isAdminPath("/mail"), false);
+  assert.equal(isAdminPath("/administrator"), false);
+
+  assert.equal(isLegacyAdminPath("/bakaadmin"), true);
+  assert.equal(isLegacyAdminPath("/bakaadmin/system"), true);
+  assert.equal(isLegacyAdminPath("/BAKAADMIN/overview"), true);
+  assert.equal(isLegacyAdminPath("/admin/overview"), false);
 });
 
-test("动态路由保留名称和权限，回跳严格绑定当前已保存路径而不是静态默认值", () => {
-  const base = "/private-console";
-  configureAdminPaths(base);
-  try {
-    const router = createRouter({ history: createMemoryHistory(), routes: [...createAdminRoutes(base), { path: "/:pathMatch(.*)*", name: "not-found", component: {} }] });
-    assert.equal(router.resolve(base).name, "admin-login");
-    assert.equal(router.resolve(base).meta.auth, undefined);
-    for (const path of Object.values(adminPagePaths(base))) {
-      assert.equal(router.resolve(path).meta.auth, "admin");
-      assert.ok(router.resolve(path).meta.permission);
-      assert.equal(safeAdminDestination(path), path);
-    }
-    assert.equal(router.resolve({ name: "admin-system" }).path, `${base}/system`);
-    assert.equal(router.resolve(`${LEGACY_ADMIN_BASE}/system`).name, "not-found");
-    assert.equal(safeAdminDestination(`${LEGACY_ADMIN_BASE}/system`), `${base}/overview`);
-    assert.equal(safeAdminDestination(`${base}/system?tab=theme#display`), `${base}/system?tab=theme#display`);
-    assert.equal(safeAdminDestination(`${base}/%73ystem`), `${base}/overview`);
-  } finally { configureAdminPaths(LEGACY_ADMIN_BASE); }
+test("后台路由保留名称和权限，独立登录页和旧路径均归为 404", () => {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [...adminRoutes, { path: "/:pathMatch(.*)*", name: "not-found", component: {} }],
+  });
+  assert.equal(router.hasRoute("admin-login"), false);
+  for (const path of Object.values(ADMIN_PAGE_PATHS)) {
+    const resolved = router.resolve(path);
+    assert.equal(resolved.meta.auth, "admin", path);
+    assert.ok(resolved.meta.permission, path);
+    assert.equal(safeAdminDestination(path), path);
+  }
+  assert.equal(router.resolve({ name: "admin-system" }).path, "/admin/system");
+  assert.equal(router.resolve("/bakaadmin").name, "not-found");
+  assert.equal(router.resolve("/bakaadmin/system").name, "not-found");
+  assert.equal(safeAdminDestination("/bakaadmin/system"), ADMIN_PAGE_PATHS.overview);
+  assert.equal(safeAdminDestination("/admin/system?tab=theme#display"), "/admin/system?tab=theme#display");
+  assert.equal(safeAdminDestination("/admin/%73ystem"), ADMIN_PAGE_PATHS.overview);
 });

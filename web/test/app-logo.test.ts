@@ -22,11 +22,11 @@ test("站点 logo（云朵）组件只用浅蓝系主题色：没有底板和外
   assert.doesNotMatch(logoCss, /pink|--bad|--warn/, "logo 不引入粉色等其他颜色");
 });
 
-test("品牌位都放了 logo：首页/初始化品牌、后台侧栏、邮箱顶栏、四个登录类页面、错误页", () => {
+test("品牌位都放了 logo：首页/初始化品牌、后台侧栏、邮箱顶栏、三个登录类页面、错误页", () => {
   assert.match(source("components/BrandMark.vue"), /<AppLogo class="site-brand__logo" \/>/);
   assert.match(source("components/admin/AdminRail.vue"), /<AppLogo class="admin-rail__logo" small \/>/);
   assert.match(source("components/MailWorkspace.vue"), /<span class="workspace-brand"><AppLogo class="workspace-brand__logo" small \/><span>\{\{ siteInfo\.siteName \}\}<\/span><\/span>/);
-  for (const file of ["views/LoginView.vue", "views/RegisterView.vue", "views/PasswordResetView.vue", "views/admin/AdminLoginView.vue"]) {
+  for (const file of ["views/LoginView.vue", "views/RegisterView.vue", "views/PasswordResetView.vue"]) {
     assert.match(source(file), /<AppLogo class="login-logo" \/>/, file);
   }
   assert.match(source("components/ErrorPage.vue"), /<AppLogo class="ep-logo" small \/>/);

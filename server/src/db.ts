@@ -172,6 +172,8 @@ try {
 for (const [table, column, declaration] of [
   ["form_tokens", "context_hash", "text not null default ''"],
   ["login_logs", "account_hash", "text not null default ''"],
+  ["admin_users", "bakaid_issuer", "text not null default ''"],
+  ["admin_users", "bakaid_sub", "text not null default ''"],
 ] as const) {
   const columns = db.prepare(`pragma table_info(${table})`).all() as { name: string }[];
   if (!columns.some((row) => row.name === column)) db.exec(`alter table ${table} add column ${column} ${declaration}`);
@@ -254,7 +256,7 @@ create table if not exists bakaid_flows (
   id integer primary key autoincrement,
   state_hash text not null unique,
   binding_hash text not null,
-  purpose text not null check(purpose in ('login', 'link', 'admin-login', 'admin-link', 'register')),
+  purpose text not null check(purpose in ('login', 'link', 'register', 'setup-admin')),
   verifier_sealed text not null,
   nonce text not null,
   issuer text not null,
@@ -299,16 +301,36 @@ create table if not exists bakaid_links (
 create unique index if not exists ux_bakaid_links_sub on bakaid_links(kind, issuer, sub);
 create unique index if not exists ux_bakaid_links_mailbox on bakaid_links(mailbox) where kind = 'mailbox';
 create unique index if not exists ux_bakaid_links_admin on bakaid_links(admin_id) where kind = 'admin';
+create unique index if not exists ux_admin_users_bakaid on admin_users(bakaid_issuer, bakaid_sub) where bakaid_sub <> '';
 `);
-// 旧库的 bakaid_flows 不允许 purpose = 'register'：按新定义重建（只是 10 分钟内的跳转记录，原样拷过去）
+// 旧库的管理员 Baka ID 关联迁入 admin_users，吊销独立后台会话并清除已退役的后台密码哈希
+const legacyAdminLinks = db.prepare(
+  "select admin_id, issuer, sub, username, display_name from bakaid_links where kind = 'admin' and admin_id is not null",
+).all() as { admin_id: number; issuer: string; sub: string; username: string; display_name: string }[];
+for (const link of legacyAdminLinks) {
+  db.prepare(
+    `update admin_users
+       set bakaid_issuer = case when bakaid_sub = '' then ? else bakaid_issuer end,
+           bakaid_sub = case when bakaid_sub = '' then ? else bakaid_sub end,
+           display_name = case when display_name = '' then ? else display_name end
+     where id = ?`,
+  ).run(link.issuer, link.sub, link.display_name || link.username, link.admin_id);
+}
+if (legacyAdminLinks.length > 0) {
+  db.prepare("delete from bakaid_links where kind = 'admin'").run();
+}
+db.prepare("update admin_sessions set revoked_at = ? where revoked_at is null").run(nowIso());
+db.prepare("delete from admin_login_tickets").run();
+db.prepare("update admin_users set password_hash = '' where password_hash <> ''").run();
+// 旧库的 bakaid_flows 含 admin-login / admin-link 或缺少 setup-admin：按新定义重建
 const flowsSql = (db.prepare("select sql from sqlite_master where type = 'table' and name = 'bakaid_flows'").get() as { sql?: string } | undefined)?.sql ?? "";
-if (flowsSql && !flowsSql.includes("'register'")) {
-  db.exec(`alter table bakaid_flows rename to bakaid_flows_before_register;
+if (flowsSql && (!flowsSql.includes("'setup-admin'") || flowsSql.includes("'admin-login'"))) {
+  db.exec(`alter table bakaid_flows rename to bakaid_flows_before_unified;
 create table bakaid_flows (
   id integer primary key autoincrement,
   state_hash text not null unique,
   binding_hash text not null,
-  purpose text not null check(purpose in ('login', 'link', 'admin-login', 'admin-link', 'register')),
+  purpose text not null check(purpose in ('login', 'link', 'register', 'setup-admin')),
   verifier_sealed text not null,
   nonce text not null,
   issuer text not null,
@@ -323,8 +345,8 @@ create table bakaid_flows (
   expires_ms integer not null,
   consumed_at text
 );
-insert into bakaid_flows select * from bakaid_flows_before_register;
-drop table bakaid_flows_before_register;
+insert into bakaid_flows select * from bakaid_flows_before_unified where purpose in ('login', 'link', 'register');
+drop table bakaid_flows_before_unified;
 create index if not exists ix_bakaid_flows_expiry on bakaid_flows(expires_ms);`);
 }
 db.exec("commit");

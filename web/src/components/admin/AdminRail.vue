@@ -26,6 +26,11 @@
       </button>
     </div>
 
+    <router-link class="admin-rail__back" to="/mail" title="返回邮箱" aria-label="返回邮箱" @click="emit('navigate')">
+      <AdminIcon name="return" :size="16" />
+      <span class="admin-rail__text">返回邮箱</span>
+    </router-link>
+
     <button class="admin-rail__search" type="button" aria-keyshortcuts="Control+K Meta+K" :title="`跳转到页面（${modifier} K）`" aria-label="跳转到页面" @click="emit('palette')">
       <AdminIcon name="search" :size="18" />
       <span class="admin-rail__text">跳转到…</span>

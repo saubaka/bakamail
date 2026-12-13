@@ -25,18 +25,17 @@ It is not a mail server. Delivery, IMAP, SMTP, domain signing and storage are st
 
 - Invitation-only sign-up, password reset, and admin-initiated mailbox password reset
 - Login, sign-up and password reset all have an image captcha, rate limits and per-source cool-downs; Cloudflare Turnstile is optional
-- Optional sign-in with Baka ID (OAuth 2.0 + OpenID Connect) for mailboxes and the admin console; an existing mailbox is connected only after its password is confirmed
-- Admins and mailbox accounts are independent: creating an admin does not create a mailbox
-- Admin login always uses the built-in captcha; optional TOTP two-step verification with recovery codes
+- Optional sign-in with Baka ID (OAuth 2.0 + OpenID Connect) for mailboxes; an existing mailbox is connected only after its password is confirmed
+- Admin identities are bound directly to Baka ID with no standalone admin login page or password; once signed in to the linked mailbox, an "Admin Console" entry appears in the mailbox sidebar
 - Write operations are protected by CSRF and same-origin checks, and admin actions are audited
 
 **Admin console**
 
-- Mailbox accounts, invitation codes, admins and role permissions
+- Mailbox accounts, invitation codes, Baka ID admin grants and role permissions
 - Operations pages: redacted mail logs, outbound queue, certificate check
 - Site settings: security policies, human verification, notification motion
 - SEO management: site name, home page title and description, keywords, canonical URL, sitemap, share card and webmaster verification, with a score and suggestions
-- The admin entry path is chosen by you during first-time setup and can be changed later
+- Unified fixed `/admin/*` routes available only to authenticated mailbox sessions linked to an active admin Baka ID; all other access returns 404
 
 ## Tech stack
 
@@ -145,9 +144,9 @@ docker compose --env-file deploy/bakamail.env -f deploy/docker-compose.yml exec 
 cat data/setup.key
 ```
 
-Open the web page, enter this key, and set the account, password and admin page path of the first super admin. The key is invalidated immediately afterwards and setup cannot run again. Bookmark the admin path; you can change it later in "System settings".
+Open the web page, enter this key along with your Baka ID app details, and authorize with Baka ID to bind the first super admin. The key is invalidated immediately afterwards and setup cannot run again.
 
-The admin path must be a single lowercase segment and must not collide with existing pages such as login, mailbox or API. The path is only an entry, not a password; permissions, captcha, CSRF and rate limits still apply.
+There is no standalone admin login page: connect your mailbox to that Baka ID, and signing in to your mailbox reveals the "Admin Console" entry in the sidebar (`/admin/*`). To bind or replace an admin Baka ID from the server CLI, run `node scripts/bind-bakaid-admin.mjs`.
 
 ## Running locally
 
@@ -200,15 +199,15 @@ The built-in image captcha is used by default and depends on no external service
 2. In the console under "Security → Human verification", enter both keys and complete one real verification; only then can it be enabled.
 3. Mailbox login, sign-up and password-reset requests can be enabled separately.
 
-Admin login is not affected by this setting, so a wrong key cannot lock you out of the console. The secret key is stored encrypted and is never returned by the page or the API. Cloudflare's published test keys let anyone pass and are only suitable for trying the flow.
+The secret key is stored encrypted and is never returned by the page or the API. Cloudflare's published test keys let anyone pass and are only suitable for trying the flow.
 
-### Sign in with Baka ID
+### Sign in with Baka ID & Admin Binding
 
-Users can sign in to their mailbox with [Baka ID](https://id.baka.ing), and admins can use it for the admin console. It uses the OAuth 2.0 authorization code flow with PKCE and OpenID Connect; the callback checks `state`, a browser binding, `nonce`, `iss` and the `id_token` signature.
+Users can sign in to their mailbox with [Baka ID](https://id.baka.ing), and admin identities are bound directly to Baka ID. It uses the OAuth 2.0 authorization code flow with PKCE and OpenID Connect; the callback checks `state`, a browser binding, `nonce`, `iss` and the `id_token` signature.
 
 1. Register a "website" app in the Baka ID developer center. Set the redirect URI to `https://your-domain/api/bakaid/callback`; only the username and display name are needed. Optionally set the initiate login URI to `https://your-domain/api/bakaid/start` so that "Connect" on the app's Baka ID page signs users straight in.
-2. In the admin console, open "Security → Baka ID sign-in", enter the app ID and secret, click "Check connection", and turn it on once the check passes. Admin sign-in has its own switch.
-3. Users connect from the mailbox Settings by entering their mailbox password once, or by choosing "Sign in with Baka ID" on the login page and then signing in once with their mailbox password. Admins connect their own Baka ID in the Security center; admins with two-step verification still enter their code.
+2. In the admin console, open "Security → Baka ID sign-in", enter the app ID and secret, click "Check connection", and turn it on once the check passes.
+3. Users connect from the mailbox Settings by entering their mailbox password once, or by choosing "Sign in with Baka ID" on the login page and then signing in once with their mailbox password. Any mailbox linked to an active admin Baka ID activates console access automatically upon sign-in, and super admins can grant roles to other connected users in the Admins page.
 
 BakaMail signs in to the mail server with the mailbox's own password, so connecting stores that password encrypted on the server (with a key derived from `SECRET_KEY`) to sign in on the user's behalf. It is deleted as soon as the user disconnects or the mailbox is removed. After an admin resets a mailbox password, the user signs in once with the new password before Baka ID sign-in works again. BakaMail keeps only the account identifier Baka ID provides, never a Baka ID password, and revokes the access token right after use. The redirect URI is built from the canonical URL in "SEO" or `PUBLIC_ORIGIN`, so set one of them first.
 
@@ -256,7 +255,7 @@ Conventions to follow when changing code:
 - **Creating or resetting a mailbox fails**: check `MADDY_RUNNER`, the command-line version, the configuration block names, the data volume and file permissions.
 - **Signed out right after local login**: local HTTP needs `COOKIE_SECURE=0`; production must use HTTPS and secure cookies.
 - **Certificate errors**: check `MAIL_HOSTNAME` and the certificate chain; do not turn off certificate verification.
-- **Cannot find the admin address**: use the bookmark saved during setup or when you changed it. The normal login page does not show the admin entry.
+- **Cannot find the admin entry**: Baka Mail no longer has a standalone admin login page. Sign in to the mailbox linked to your admin Baka ID and use the "Admin Console" button in the sidebar.
 - **Port 8790 is in use**: first find out what is using it; the start script will not end other processes.
 - **A new install only shows the setup page**: read `setup.key` and complete setup; an existing database is never re-initialized.
 

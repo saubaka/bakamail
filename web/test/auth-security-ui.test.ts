@@ -3,12 +3,11 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 const source = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
 
-test("真实登录页面不再提供冷却绕过，管理员从首次挂载即要求挑战", () => {
-  const ordinary = source("views/LoginView.vue"); const admin = source("views/admin/AdminLoginView.vue");
-  assert.doesNotMatch(ordinary + admin, /humanCooldownBypass|完成验证码后立即尝试一次|验证并登录/);
-  assert.match(admin, /const humanVisible = ref\(true\)/);
-  assert.match(ordinary + admin, /error\.retryAfterSeconds/);
-  assert.doesNotMatch(ordinary + admin, /location\.reload|window\.location/);
+test("真实登录页面不再提供冷却绕过，独立后台登录页已移除", () => {
+  const ordinary = source("views/LoginView.vue");
+  assert.doesNotMatch(ordinary, /humanCooldownBypass|完成验证码后立即尝试一次|验证并登录/);
+  assert.match(ordinary, /error\.retryAfterSeconds/);
+  assert.doesNotMatch(ordinary, /location\.reload|window\.location/);
 });
 
 test("验证码刷新预算、过期、取消与服务端填写时间均实际接入组件", () => {

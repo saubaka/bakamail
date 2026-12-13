@@ -26,15 +26,13 @@ const {db}=await import('../src/db.ts');
 const invites=await import('../src/admin/invites.ts');
 const {createApp}=await import('../src/app.ts');
 const {hashToken}=await import('../src/security/identity.ts');
-const {createAdmin}=await import('../src/admin/accounts.ts');
+const { createTestAdminSession } = await import('./support/admin-session.ts');
 const { default: request } = await import("./support/loopback-request.ts");
-const app=createApp({bootstrapAdmin:true,log:()=>{}}),admin=request.agent(app); let csrf='';
+const app=createApp({bootstrapAdmin:false,log:()=>{}});
+const adminSession=createTestAdminSession({username:'invite-test-admin',role:'superadmin'});
+const csrf=adminSession.csrf;
+const adminCall=(method:'get'|'post',path:string)=>request(app)[method](path).set('Cookie',adminSession.cookie);
 const row=(id:number)=>invites.listInvites(1000).find(row=>row.id===id)!;
-test.before(async()=>{
-  const challenge=await admin.get('/api/admin/human-check');
-  const response=await admin.post('/api/admin/auth/login').send({username:'invite-test-admin',password:'isolated-admin-pass-2026',humanNonce:challenge.body.data.nonce,humanAnswer:'ABCD'});
-  assert.equal(response.status,200);csrf=response.body.data.csrfToken;
-});
 test.afterEach(()=>db.exec('delete from security_budgets'));
 test.after(()=>db.close());
 
@@ -47,7 +45,7 @@ test('旧单次邀请码增量迁移保留所有原字段，已用/撤销/过期
 });
 test('后台默认保持单次72小时；次数和有效期可各自独立无限制',async()=>{
   for(const body of [{},{maxUses:null},{ttlHours:null},{maxUses:null,ttlHours:null},{maxUses:5,ttlHours:1}]){
-    const response=await admin.post('/api/admin/invites').set('x-csrf-token',csrf).send(body);assert.equal(response.status,200);
+    const response=await adminCall('post','/api/admin/invites').set('x-csrf-token',csrf).send(body);assert.equal(response.status,200);
     const saved=row(response.body.data.id);assert.equal(saved.max_uses,'maxUses'in body?body.maxUses:1);
     assert.equal(saved.expires_at===null,body.ttlHours===null);assert.equal(saved.used_count,0);assert.equal(saved.reserved_count,0);
   }
@@ -55,20 +53,17 @@ test('后台默认保持单次72小时；次数和有效期可各自独立无限
 test('后台拒绝零、负数、浮点、字符串、布尔和超界限制，不写入或审计成功',async()=>{
   const before=db.prepare('select count(*) as n from invites').get();
   for(const [key,values]of [['maxUses',[0,-1,1.5,'2',true,1000001]],['ttlHours',[0,-1,1.5,'72',false,721]]] as const){
-    for(const value of values){const response=await admin.post('/api/admin/invites').set('x-csrf-token',csrf).send({[key]:value});assert.equal(response.status,400);}
+    for(const value of values){const response=await adminCall('post','/api/admin/invites').set('x-csrf-token',csrf).send({[key]:value});assert.equal(response.status,400);}
   }assert.deepEqual(db.prepare('select count(*) as n from invites').get(),before);
 });
 test('列表不泄漏完整邀请码、哈希或预约令牌；写操作保持鉴权/权限/CSRF',async()=>{
   const created=invites.createInvite({createdBy:'isolated',maxUses:3});
-  const response=await admin.get('/api/admin/invites');assert.equal(response.status,200);
+  const response=await adminCall('get','/api/admin/invites');assert.equal(response.status,200);
   assert.doesNotMatch(JSON.stringify(response.body),/code_hash|"token"/);assert.ok(!JSON.stringify(response.body).includes(created.code));
   assert.equal((await request(app).get('/api/admin/invites')).status,401);
-  assert.equal((await admin.post('/api/admin/invites').send({maxUses:null,ttlHours:null})).status,403);
-  createAdmin('invite-auditor','isolated-auditor-pass-2026','auditor','隔离只读账号');
-  const auditor=request.agent(app),c=await auditor.get('/api/admin/human-check');
-  const login=await auditor.post('/api/admin/auth/login').send({username:'invite-auditor',password:'isolated-auditor-pass-2026',humanNonce:c.body.data.nonce,humanAnswer:'ABCD'});
-  assert.equal(login.status,200);
-  assert.equal((await auditor.post('/api/admin/invites').set('x-csrf-token',login.body.data.csrfToken).send({maxUses:null})).status,403);
+  assert.equal((await adminCall('post','/api/admin/invites').send({maxUses:null,ttlHours:null})).status,403);
+  const auditor=createTestAdminSession({username:'invite-auditor',role:'auditor'});
+  assert.equal((await request(app).post('/api/admin/invites').set('Cookie',auditor.cookie).set('x-csrf-token',auditor.csrf).send({maxUses:null})).status,403);
 });
 test('预约不计成功，逐次确认或释放仅作用于对应令牌，重放不重复计数',()=>{
   const invite=invites.createInvite({createdBy:'isolated',maxUses:2,ttlHours:null});

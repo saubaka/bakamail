@@ -39,7 +39,7 @@ export function installNavigationContinuity(router: Router, kind: 'admin' | 'mai
     const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
     try {
       const paths = kind === 'admin'
-        ? ['/bakaadmin/accounts', '/bakaadmin/invites', '/bakaadmin/system', '/bakaadmin/admins']
+        ? ['/admin/accounts', '/admin/invites', '/admin/system', '/admin/admins']
         : ['/mail/search', '/mail/contacts', '/mail/drafts', '/mail/settings'];
       for (const path of paths) {
         await router.push(path); await nextTick(); await pause(400);

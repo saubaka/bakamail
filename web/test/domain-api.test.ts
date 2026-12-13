@@ -70,10 +70,10 @@ test("邮件领域请求的路径、方法、正文和 CSRF 保持后端契约",
   } finally { setCsrfToken(""); globalThis.fetch = originalFetch; }
 });
 
-test("草稿、联系人、设置及运维领域模块保持请求正文与权限作用域", async () => {
+test("草稿、联系人、设置及运维领域模块保持请求正文与统一 CSRF", async () => {
   const originalFetch = globalThis.fetch;
   const calls: Array<{ path: string; method: string; body: unknown; csrf: string | null }> = [];
-  setCsrfToken("mail-test"); setCsrfToken("admin-test", "admin");
+  setCsrfToken("unified-test");
   globalThis.fetch = async (input, options) => {
     calls.push({ path: String(input), method: options?.method ?? "GET", body: options?.body ? JSON.parse(String(options.body)) : null,
       csrf: new Headers(options?.headers).get("x-csrf-token") });
@@ -99,8 +99,8 @@ test("草稿、联系人、设置及运维领域模块保持请求正文与权�
     assert.equal(calls[6]!.path, "/api/drafts/qa%2F%E8%8D%89%E7%A8%BF%3F%20%23");
     assert.deepEqual(calls[8]!.body, { pageSize: "25" });
     assert.deepEqual(calls.slice(9).map((call) => call.path), ["/api/admin/queue", "/api/admin/domain-check", "/api/admin/logs/mail?lines=100"]);
-    assert.ok(calls.filter((call) => call.method !== "GET").every((call) => call.csrf === "mail-test"));
-  } finally { setCsrfToken(""); setCsrfToken("", "admin"); globalThis.fetch = originalFetch; }
+    assert.ok(calls.filter((call) => call.method !== "GET").every((call) => call.csrf === "unified-test"));
+  } finally { setCsrfToken(""); globalThis.fetch = originalFetch; }
 });
 
 test("领域模块拒绝错误编号和路径，服务端错误与取消不被吞掉", async () => {

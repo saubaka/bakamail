@@ -119,8 +119,8 @@ test('全入口不再允许无理由persistent；保留发送锁、人工确认�
   const inventory = spawnSync(process.execPath, [fileURLToPath(new URL('../../scripts/inventory-notification-display.mjs', import.meta.url)), '--summary'], { encoding: 'utf8' });
   assert.equal(inventory.status, 0, inventory.stderr);
   const sites = JSON.parse(inventory.stdout);
-  // v0.15.2 表单校验、大写锁定、弹窗与各管理页行内报错统一改用胶囊通知后：33 个文件、162 处（都是普通提示，没有常驻）
-  assert.equal(sites.files.length, 33); assert.equal(sites.total, 162); assert.deepEqual(sites.persistent, []);
+  // 移除独立后台登录及 TOTP/自定义入口/旧管理员绑定组件后：29 个文件、149 处（都是普通提示，没有常驻）
+  assert.equal(sites.files.length, 29); assert.equal(sites.total, 149); assert.deepEqual(sites.persistent, []);
   assert.equal(sites.manualExceptions.length, 1);
   assert.equal(sites.manualExceptions[0].file, 'web/src/components/mail/ComposeDialog.vue');
   assert.equal(sites.manualExceptions[0].manualReason, 'delivery-unconfirmed');

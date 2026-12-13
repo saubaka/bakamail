@@ -4,17 +4,15 @@ import { useAdminSessionStore } from "./stores/adminSession";
 import { pinia } from "./stores/pinia";
 import { useSessionStore } from "./stores/session";
 import { checkMailEntry } from "./auth/entryGate";
-import { createAdminRoutes } from "./auth/adminRoutes";
-import { adminLoginDestination, checkAdminEntry } from "./auth/adminEntryGate";
+import { adminRoutes } from "./auth/adminRoutes";
+import { adminNotFoundDestination, adminSessionExpiredDestination, checkAdminEntry } from "./auth/adminEntryGate";
 import { SessionSupersededError } from "./auth/sessionRequests";
 import { ApiError } from "./api/client";
 import { readInstallation } from "./auth/installation";
-import { configureAdminPaths } from "../../shared/adminPaths";
 import { pageTitleFor } from "./siteInfo";
 import { isChunkLoadFailure, reportFatal } from "./errorState";
 
 let installationReady = false;
-let configuredAdminBase = "";
 
 export const router = createRouter({
   history: createWebHistory(),
@@ -33,22 +31,13 @@ export const router = createRouter({
       { path: "contacts", name: "mail-contacts", component: () => import("./views/ContactsView.vue") },
       { path: "settings", name: "mail-settings", component: () => import("./views/SettingsView.vue") },
     ] },
+    ...adminRoutes,
     { path: "/:pathMatch(.*)*", name: "not-found", component: () => import("./views/NotFoundView.vue") },
   ],
 });
 
-export function installAdminRoutes(base: string): void {
-  if (configuredAdminBase === base) return;
-  configureAdminPaths(base);
-  if (router.hasRoute("admin-login")) router.removeRoute("admin-login");
-  if (router.hasRoute("admin-workspace-root")) router.removeRoute("admin-workspace-root");
-  for (const record of createAdminRoutes(base)) router.addRoute(record);
-  configuredAdminBase = base;
-}
-
-export function finishInstallation(base: string): void {
+export function finishInstallation(): void {
   installationReady = true;
-  installAdminRoutes(base);
 }
 
 router.beforeEach((to, from) => {
@@ -56,41 +45,13 @@ router.beforeEach((to, from) => {
   return true;
 });
 
-const ENTRY_RECHECK_MS = 60_000;
-let entryCheckedAt = 0;
-
-// 后台内切换页面时入口与初始化状态也在后台复核（60 秒一次），不阻塞点击；发现入口已改或站点未初始化再跳转
-function recheckEntryInBackground(): void {
-  entryCheckedAt = Date.now();
-  const path = router.currentRoute.value.path;
-  void readInstallation(path, AbortSignal.timeout(15_000), true).then(async (status) => {
-    const current = router.currentRoute.value;
-    if (current.meta.auth !== "admin") return;
-    if (!status.initialized) { await router.replace({ name: "setup" }); return; }
-    if (!status.entry) { await router.replace({ name: "not-found", params: { pathMatch: current.path.slice(1).split("/") } }); return; }
-    if (status.entry.adminBase !== configuredAdminBase) {
-      installAdminRoutes(status.entry.adminBase);
-      await router.replace({ path: current.path, query: current.query, hash: current.hash });
-    }
-  }).catch(() => { entryCheckedAt = 0; });
-}
-
 router.beforeEach(async (to, from) => {
-  const withinAdmin = to.meta.auth === "admin" && from.meta.auth === "admin" && installationReady;
-  if (withinAdmin && Date.now() - entryCheckedAt >= ENTRY_RECHECK_MS) recheckEntryInBackground();
-  if (!withinAdmin && to.name !== "unavailable" && (!installationReady || to.name === "setup" || to.meta.auth === "admin" || to.name === "not-found" || to.name === "admin-login")) {
+  if (to.name !== "unavailable" && (!installationReady || to.name === "setup")) {
     try {
-      const status = await readInstallation(to.path, AbortSignal.timeout(15_000));
+      const status = await readInstallation(AbortSignal.timeout(15_000));
       if (!status.initialized) return to.name === "setup" ? true : { name: "setup", replace: true };
       installationReady = true;
-      entryCheckedAt = Date.now();
-      if (status.entry && status.entry.adminBase !== configuredAdminBase) {
-        installAdminRoutes(status.entry.adminBase);
-        // 装好后台路由后按原地址再走一次；查询参数与 # 要单独带上（{ path } 里写的查询会被丢掉）
-        return { path: to.path, query: to.query, hash: to.hash, replace: true };
-      }
       if (to.name === "setup") return { name: "intro", replace: true };
-      if ((to.meta.auth === "admin" || to.name === "admin-login") && !status.entry) return { name: "not-found", params: { pathMatch: to.path.slice(1).split("/") }, replace: true };
     } catch {
       return { name: "unavailable", query: { redirect: to.fullPath }, replace: true };
     }
@@ -101,27 +62,51 @@ router.beforeEach(async (to, from) => {
     if (result !== true) return result;
   }
   if (to.meta.auth === "admin") {
-    const session = useAdminSessionStore(pinia);
+    const adminSession = useAdminSessionStore(pinia);
+    const fromAdmin = from.meta.auth === "admin";
     // 已在后台里切换页面：会话刚确认过，立即切换，在后台复核；每个接口的服务端权限检查不变
-    if (from.meta.auth === "admin" && session.me) {
+    if (fromAdmin && adminSession.me) {
       revalidateAdminSession();
       return true;
     }
-    return checkAdminEntry(() => session.restore(true), () => session.clear(), to.fullPath);
+    const mailSession = useSessionStore(pinia);
+    try {
+      await mailSession.restore(!mailSession.ready);
+    } catch (error) {
+      if (error instanceof SessionSupersededError) return false;
+      if (error instanceof ApiError && error.status === 401) {
+        mailSession.clear();
+        return fromAdmin ? adminSessionExpiredDestination() : adminNotFoundDestination(to.fullPath);
+      }
+      return { name: "unavailable", query: { redirect: to.fullPath } };
+    }
+    if (!mailSession.isAdmin) {
+      adminSession.clear();
+      return adminNotFoundDestination(to.fullPath);
+    }
+    return checkAdminEntry(() => adminSession.restore(true), () => adminSession.clear(), fromAdmin, to.fullPath);
   }
   return true;
 });
 
 const ADMIN_RECHECK_MS = 30_000;
 function revalidateAdminSession(): void {
-  const session = useAdminSessionStore(pinia);
-  if (Date.now() - session.verifiedAt < ADMIN_RECHECK_MS) return;
-  void session.revalidate().catch(async (error: unknown) => {
+  const adminSession = useAdminSessionStore(pinia);
+  if (Date.now() - adminSession.verifiedAt < ADMIN_RECHECK_MS) return;
+  void adminSession.revalidate().catch(async (error: unknown) => {
     if (error instanceof SessionSupersededError) return;
-    if (!(error instanceof ApiError) || error.status !== 401) return;
-    session.clear();
+    if (!(error instanceof ApiError) || (error.status !== 401 && error.status !== 403)) return;
+    const mailSession = useSessionStore(pinia);
+    adminSession.clear();
     const current = router.currentRoute.value;
-    if (current.meta.auth === "admin") await router.replace(adminLoginDestination(current.fullPath));
+    if (current.meta.auth !== "admin") return;
+    if (error.status === 401) {
+      mailSession.clear();
+      await router.replace(adminSessionExpiredDestination());
+      return;
+    }
+    await mailSession.restore(true).catch(() => undefined);
+    await router.replace({ name: "mail" });
   });
 }
 

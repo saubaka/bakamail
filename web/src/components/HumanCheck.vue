@@ -52,8 +52,8 @@ type HumanCheckResponse = {
 };
 
 const props = withDefaults(
-  defineProps<{ purpose?: string; admin?: boolean; status?: string }>(),
-  { purpose: "login", admin: false, status: "输入图中的四位字符" },
+  defineProps<{ purpose?: string; status?: string }>(),
+  { purpose: "login", status: "输入图中的四位字符" },
 );
 
 const answer = defineModel<string>("answer", { default: "" });
@@ -98,14 +98,12 @@ async function load(): Promise<void> {
   formReadyAt.value = 0;
   controller = new AbortController();
   try {
-    const data: HumanCheckResponse = props.admin
-      ? await api<HumanCheckResponse>("/api/admin/human-check", { signal: controller.signal })
-      : await api<HumanCheckResponse>(
-          `/api/auth/human-check?purpose=${props.purpose}`,
-          { signal: controller.signal },
-        );
+    const data: HumanCheckResponse = await api<HumanCheckResponse>(
+      `/api/auth/human-check?purpose=${props.purpose}`,
+      { signal: controller.signal },
+    );
     if (!active) return;
-    if (!props.admin && data.provider === "turnstile" && data.siteKey) {
+    if (data.provider === "turnstile" && data.siteKey) {
       const wasTurnstile = provider.value === "turnstile";
       provider.value = "turnstile";
       siteKey.value = data.siteKey;

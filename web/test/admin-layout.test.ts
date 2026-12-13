@@ -53,12 +53,8 @@ test("所有设置密码或角色的弹窗都带校验", () => {
   const accounts = source("views/admin/AccountsView.vue");
   assert.equal(accounts.match(/validate: passwordProblem/g)?.length, 2, "reset password and rebuild credential");
   const admins = source("views/admin/AdminsView.vue");
-  assert.match(admins, /validate: passwordProblem,\s*\n\s*confirmLabel: "更新并下线"/);
   assert.match(admins, /validate: roleProblem/);
-  const entrySettings = source("components/admin/AdminEntrySettings.vue");
-  assert.match(entrySettings, /adminPathProblem\(draft\.value\)/);
-  assert.match(entrySettings, /toast\(problem, "error"\)/);
-  assert.doesNotMatch(entrySettings, /v-if="draftProblem"[^>]*class="field-error/);
+  assert.doesNotMatch(admins, /passwordProblem|更新并下线/);
 });
 
 type FakeCell = { attrs: Map<string, string>; textContent?: string; hasAttribute(n: string): boolean; setAttribute(n: string, v: string): void };

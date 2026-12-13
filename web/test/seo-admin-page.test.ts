@@ -119,7 +119,7 @@ test("站点信息：读取页面里的 JSON；格式不对、缺字段或为空
 
 test("品牌名：登录、注册、重置、404、邮箱侧栏和后台侧栏都读取站点名；固定版权行保持原样", () => {
   assert.match(source("components/BrandMark.vue"), /\{\{ title \?\? siteInfo\.siteName \}\}/);
-  for (const file of ["views/LoginView.vue", "views/admin/AdminLoginView.vue"]) {
+  for (const file of ["views/LoginView.vue"]) {
     assert.match(source(file), /<span class="login-product-name">\{\{ siteInfo\.siteName \}\}<\/span>/, file);
     assert.match(source(file), /了解 \{\{ siteInfo\.siteName \}\}/, file);
     assert.match(source(file), /© \{\{ year \}\} saubaka · BakaMail/, `${file} 的版权行固定`);

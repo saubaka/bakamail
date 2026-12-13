@@ -20,7 +20,9 @@ const { createApp } = await import("../src/app.ts");
 const { default: request } = await import("./support/loopback-request.ts");
 const { db } = await import("../src/db.ts");
 const turnstile = await import("../src/security/turnstile.ts");
-const app = createApp({ log: () => undefined });
+const { createTestAdminSession } = await import("./support/admin-session.ts");
+const app = createApp({ bootstrapAdmin: false, log: () => undefined });
+const rootSession = createTestAdminSession({ username: "ts-root", role: "superadmin" });
 
 const SITE = "0x4AAAAAAAtestSiteKey01";
 const SECRET = "0x4AAAAAAAtestSecretKey-0123456789abcdef";
@@ -37,15 +39,14 @@ globalThis.fetch = (async (input: unknown, init?: { body?: unknown }) => {
 }) as typeof fetch;
 test.after(() => { globalThis.fetch = realFetch; });
 
-let adminCounter = 0;
 async function admin() {
-  const source = `203.0.113.${100 + (adminCounter += 1)}`;
-  const agent = request.agent(app);
-  const challenge = await agent.get("/api/admin/human-check").set("x-real-ip", source);
-  const signed = await agent.post("/api/admin/auth/login").set("x-real-ip", source)
-    .send({ username: "ts-root", password: "isolated-test-only-2026", humanNonce: challenge.body.data.nonce, humanAnswer: "ABCD" });
-  assert.equal(signed.status, 200);
-  return { agent, csrf: signed.body.data.csrfToken as string };
+  const agent = {
+    get: (path: string) => request(app).get(path).set("Cookie", rootSession.cookie),
+    put: (path: string) => request(app).put(path).set("Cookie", rootSession.cookie),
+    post: (path: string) => request(app).post(path).set("Cookie", rootSession.cookie),
+    delete: (path: string) => request(app).delete(path).set("Cookie", rootSession.cookie),
+  };
+  return { agent, csrf: rootSession.csrf };
 }
 const resetBody = (token: string) => ({ account: "someone@example.test", humanNonce: "turnstile", humanAnswer: token });
 const echoAction = (action: string) => (params: URLSearchParams) =>
@@ -264,20 +265,14 @@ test("邮箱登录入口：失败达到阈值后改要 Turnstile；服务不可�
   assert.equal(calls.at(-1)!.params.get("response"), "good-login-ok");
 });
 
-test("管理员登录永远使用内建验证码：即使 Turnstile 已启用，后台验证码接口和登录都不变", async () => {
+test("已移除独立后台登录接口：/api/admin/human-check 与 /api/admin/auth/login 不再提供，且不触发 Cloudflare", async () => {
   calls = [];
-  behaviour = () => new Error("must not be called for admin");
-  const issued = await request(app).get("/api/admin/human-check").set("x-real-ip", "203.0.113.60");
-  assert.equal(issued.status, 200);
-  assert.match(issued.body.data.image, /^data:image\/png;base64,/);
-  assert.equal(issued.body.data.provider, undefined);
-  const signed = await request(app).post("/api/admin/auth/login").set("x-real-ip", "203.0.113.60")
-    .send({ username: "ts-root", password: "isolated-test-only-2026", humanNonce: issued.body.data.nonce, humanAnswer: "ABCD" });
-  assert.equal(signed.status, 200);
-  assert.equal(calls.length, 0, "admin login never talks to Cloudflare");
-  const fake = await request(app).post("/api/admin/auth/login").set("x-real-ip", "203.0.113.61")
-    .send({ username: "ts-root", password: "isolated-test-only-2026", humanNonce: "turnstile", humanAnswer: "good-token-value" });
-  assert.notEqual(fake.status, 200);
+  behaviour = () => new Error("must not be called");
+  assert.equal((await request(app).get("/api/admin/human-check")).status, 401);
+  assert.equal((await request(app).post("/api/admin/auth/login").send({})).status, 401);
+  const { agent, csrf } = await admin();
+  assert.equal((await agent.get("/api/admin/human-check")).status, 404);
+  assert.equal((await agent.post("/api/admin/auth/login").set("x-csrf-token", csrf).send({})).status, 404);
   assert.equal(calls.length, 0);
 });
 

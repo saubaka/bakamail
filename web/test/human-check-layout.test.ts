@@ -10,8 +10,8 @@ const rule = (selector: string) => {
   return css.match(new RegExp(`${escaped}\\s*\\{([^}]*)\\}`))?.[1] ?? "";
 };
 
-test("四种认证入口共用紧凑验证码组件，不修改上游主题快照", () => {
-  for (const view of ["views/LoginView.vue", "views/RegisterView.vue", "views/PasswordResetView.vue", "views/admin/AdminLoginView.vue"]) {
+test("三种认证入口共用紧凑验证码组件，不修改上游主题快照", () => {
+  for (const view of ["views/LoginView.vue", "views/RegisterView.vue", "views/PasswordResetView.vue"]) {
     assert.match(source(view), /<HumanCheck[\s>]/);
   }
   assert.match(css, /grid-template-columns: clamp\(72px, calc\(100% - 148px\), 112px\) 44px minmax\(0, 1fr\)/);

@@ -1,8 +1,6 @@
 <template>
   <div class="admin-page-stack">
-    <TotpSettings />
-    <BakaIdAdminCard />
-    <section v-motion="{ kind: 'compact', delay: 40 }" class="managed-page-card">
+    <section v-motion="{ kind: 'feature' }" class="managed-page-card">
       <div class="panel-heading">
         <div>
           <span class="eyebrow">SECURITY POLICY</span>
@@ -13,7 +11,7 @@
           {{ saving ? "保存中…" : "保存策略" }}
         </button>
       </div>
-      <AdminSkeleton v-if="!panels.policy.loaded && !panels.policy.error" variant="fields" :count="8" label="正在读取安全策略…" />
+      <AdminSkeleton v-if="!panels.policy.loaded && !panels.policy.error" variant="fields" :count="6" label="正在读取安全策略…" />
       <p v-capsule-notice="{ action: { label: '重试读取', run: async () => { await readPolicy(); } } }" v-if="panels.policy.error" class="mail-notice" role="alert">策略读取失败：{{ panels.policy.error }}{{ panels.policy.loaded ? "；当前表单值尚未复核，已暂停编辑。" : "；真实设置未读取前禁止保存。" }} <button class="button button--soft" type="button" :disabled="panels.policy.loading || saving" @click="readPolicy">重试读取</button></p>
       <p v-capsule-notice v-if="actionError" class="form-error" role="alert">{{ actionError }}</p>
       <form v-if="panels.policy.loaded" id="security-policy-form" class="form-grid" @submit.prevent="save">
@@ -25,14 +23,6 @@
           <label class="field">
             <span class="field__label">邮箱登录 · 冷却分钟</span>
             <input v-theme-control v-model.number="form.loginLockMinutes" type="number" min="1" max="180" required :disabled="!canWrite || saving || panels.policy.loading || Boolean(panels.policy.error)" />
-          </label>
-          <label class="field">
-            <span class="field__label">管理员登录 · 失败上限</span>
-            <input v-theme-control v-model.number="form.adminLoginMaxFailures" type="number" min="3" max="20" required :disabled="!canWrite || saving || panels.policy.loading || Boolean(panels.policy.error)" />
-          </label>
-          <label class="field">
-            <span class="field__label">管理员登录 · 冷却分钟</span>
-            <input v-theme-control v-model.number="form.adminLoginLockMinutes" type="number" min="1" max="180" required :disabled="!canWrite || saving || panels.policy.loading || Boolean(panels.policy.error)" />
           </label>
           <label class="field">
             <span class="field__label">每小时注册上限</span>
@@ -57,14 +47,14 @@
         </div>
       </form>
       <p class="mail-notice">
-        管理员每次登录都要填验证码；邮箱登录在失败较多时才要求验证码。冷却只针对来源，不会永久锁定账号，填了验证码也不能提前结束冷却。
+        邮箱登录在失败较多时会要求人机验证；冷却只针对来源，不会永久锁定账号，填了验证码也不能提前结束冷却。
       </p>
     </section>
 
     <section v-motion="{ kind: 'compact', delay: 60 }" class="managed-page-card">
       <div class="panel-heading">
         <div><h2>最近登录记录</h2><p>全站最近一小时注册尝试 <template v-if="panels.policy.loaded">{{ recentRegisterAttempts }} 次</template><span v-else-if="!panels.policy.error" class="admin-skeleton-inline"><span class="sr-only">读取中</span></span><template v-else>未读取</template>，最近 24 小时 <template v-if="panels.policy.loaded">{{ recentDailyRegisterAttempts }} 次</template><span v-else-if="!panels.policy.error" class="admin-skeleton-inline"><span class="sr-only">读取中</span></span><template v-else>未读取</template>；限额按每个来源计算，包含成功和失败请求。</p></div>
-        <label class="field admin-inline-filter"><span class="field__label">类型</span><select v-theme-control v-model="loginScope"><option value="all">全部</option><option value="mail-login">邮箱登录</option><option value="admin-login">后台登录</option><option value="register">注册</option></select></label>
+        <label class="field admin-inline-filter"><span class="field__label">类型</span><select v-theme-control v-model="loginScope"><option value="all">全部</option><option value="mail-login">邮箱登录</option><option value="register">注册</option></select></label>
       </div>
       <p v-capsule-notice="{ action: { label: '重试读取', run: async () => { await readLogins(); } } }" v-if="panels.logins.error" class="mail-notice" role="alert">登录记录读取失败：{{ panels.logins.error }}{{ panels.logins.loaded ? "；下方为上次数据。" : "" }} <button class="button button--soft" type="button" :disabled="panels.logins.loading" @click="readLogins">重试读取</button></p>
       <AdminSkeleton v-if="!panels.logins.loaded && !panels.logins.error" variant="rows" :count="5" label="正在读取登录记录…" />
@@ -132,14 +122,15 @@
     </section>
 
     <section v-motion="{ kind: 'compact', delay: 140 }" class="managed-page-card">
-      <h2>在线后台会话</h2>
+      <h2>在线管理员会话</h2>
       <p v-capsule-notice="{ action: { label: '重试读取', run: async () => { await readSessions(); } } }" v-if="panels.sessions.error" class="mail-notice" role="alert">在线会话读取失败：{{ panels.sessions.error }}{{ panels.sessions.loaded ? "；下方保留上次数据。" : "" }} <button class="button button--soft" type="button" :disabled="panels.sessions.loading" @click="readSessions">重试读取</button></p>
       <AdminSkeleton v-if="!panels.sessions.loaded && !panels.sessions.error" variant="rows" :count="2" label="正在读取在线会话…" />
       <div v-if="panels.sessions.loaded && sessions.length" class="table-scroll"><table v-stack-table class="admin-table">
-        <thead><tr><th>管理员</th><th>客户端</th><th>建立时间</th><th>最近活动</th><th>到期</th><th></th></tr></thead>
+        <thead><tr><th>管理员</th><th>邮箱</th><th>客户端</th><th>建立时间</th><th>最近活动</th><th>到期</th><th></th></tr></thead>
         <tbody>
           <tr v-for="row in sessions" :key="row.id">
-            <td>{{ row.username }}</td>
+            <td>@{{ row.username }}</td>
+            <td>{{ row.mailbox || "—" }}</td>
             <td>{{ row.user_agent || "—" }}</td>
             <td>{{ new Date(row.created_at).toLocaleString("zh-CN") }}</td>
             <td>{{ new Date(row.last_active_at).toLocaleString("zh-CN") }}</td>
@@ -150,7 +141,7 @@
           </tr>
         </tbody>
       </table></div>
-      <p v-if="panels.sessions.loaded && !panels.sessions.error && sessions.length === 0" class="mail-empty">当前没有在线后台会话</p>
+      <p v-if="panels.sessions.loaded && !panels.sessions.error && sessions.length === 0" class="mail-empty">当前没有在线管理员会话</p>
     </section>
   </div>
 </template>
@@ -160,8 +151,6 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { ApiError, api, toast } from "../../api";
 import { confirmDialog } from "../../dialog";
 import { useAdminSessionStore } from "../../stores/adminSession";
-import TotpSettings from "../../components/admin/TotpSettings.vue";
-import BakaIdAdminCard from "../../components/admin/BakaIdAdminCard.vue";
 import AdminSkeleton from "../../components/admin/AdminSkeleton.vue";
 
 type LoginRow = {
@@ -185,6 +174,7 @@ type AuditRow = {
 type SessionRow = {
   id: string;
   username: string;
+  mailbox?: string;
   user_agent: string;
   created_at: string;
   last_active_at: string;
@@ -201,8 +191,6 @@ type BlockedRow = {
 type Policy = {
   loginMaxFailures: number;
   loginLockMinutes: number;
-  adminLoginMaxFailures: number;
-  adminLoginLockMinutes: number;
   registerMaxPerHour: number;
   registerMaxPerDay: number;
   globalFailureAlert: number;
@@ -218,8 +206,6 @@ const newPanel = (): PanelState => ({ loaded: false, loading: false, error: "" }
 const form = reactive({
   loginMaxFailures: 5,
   loginLockMinutes: 15,
-  adminLoginMaxFailures: 3,
-  adminLoginLockMinutes: 30,
   registerMaxPerHour: 10,
   registerMaxPerDay: 10,
   globalFailureAlert: 50,
@@ -279,8 +265,6 @@ function readPolicy(): Promise<boolean> {
     Object.assign(form, {
       loginMaxFailures: data.loginMaxFailures,
       loginLockMinutes: data.loginLockMinutes,
-      adminLoginMaxFailures: data.adminLoginMaxFailures,
-      adminLoginLockMinutes: data.adminLoginLockMinutes,
       registerMaxPerHour: data.registerMaxPerHour,
       registerMaxPerDay: data.registerMaxPerDay,
       globalFailureAlert: data.globalFailureAlert,
@@ -400,7 +384,7 @@ async function revoke(id: string): Promise<void> {
   try {
     if (!(await confirmDialog({
       title: "强制下线会话",
-      message: "对应管理员会话会立即失效，需要重新登录后台。",
+      message: "对应邮箱与后台会话会立即失效，需要重新登录邮箱。",
       confirmLabel: "强制下线",
       tone: "danger",
     }))) return;

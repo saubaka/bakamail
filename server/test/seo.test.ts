@@ -18,25 +18,23 @@ process.env.PUBLIC_ORIGIN = "";
 const { createApp } = await import("../src/app.ts");
 const { default: request } = await import("./support/loopback-request.ts");
 const { db, setSetting } = await import("../src/db.ts");
-const { createAdmin } = await import("../src/admin/accounts.ts");
-const { createAdminSession } = await import("../src/http/session.ts");
 const { projectRoot } = await import("../src/config.ts");
 const { renderSpaPage } = await import("../src/seo/page.ts");
 const { defaultSeoConfig, INTRO_FAQ } = await import("../../shared/seo.ts");
+const { createTestAdminSession } = await import("./support/admin-session.ts");
 
-const app = createApp({ log: () => undefined });
+const app = createApp({ bootstrapAdmin: false, log: () => undefined });
 const indexHtml = readFileSync(join(projectRoot, "web", "index.html"), "utf8");
 const hasDist = existsSync(join(projectRoot, "web", "dist", "index.html"));
+const rootSession = createTestAdminSession({ username: "seo-root", role: "superadmin" });
 
-let counter = 0;
 async function superadmin() {
-  const source = `203.0.113.${150 + (counter += 1)}`;
-  const agent = request.agent(app);
-  const challenge = await agent.get("/api/admin/human-check").set("x-real-ip", source);
-  const signed = await agent.post("/api/admin/auth/login").set("x-real-ip", source)
-    .send({ username: "seo-root", password: "isolated-test-only-2026", humanNonce: challenge.body.data.nonce, humanAnswer: "ABCD" });
-  assert.equal(signed.status, 200);
-  return { agent, csrf: signed.body.data.csrfToken as string };
+  const agent = {
+    get: (path: string) => request(app).get(path).set("Cookie", rootSession.cookie),
+    put: (path: string) => request(app).put(path).set("Cookie", rootSession.cookie),
+    delete: (path: string) => request(app).delete(path).set("Cookie", rootSession.cookie),
+  };
+  return { agent, csrf: rootSession.csrf };
 }
 const full = (patch: Record<string, unknown>, revision: number) => ({ ...defaultSeoConfig(), ...patch, revision });
 const auditActions = () => (db.prepare("select action, summary from audit_logs where action like 'seo.%' order by id").all() as { action: string; summary: string }[]);
@@ -69,10 +67,8 @@ test("未配置时：站点信息是默认值，robots.txt 允许抓取首页，
 
 test("接口权限：未登录 401；没有 system.seo.write 的管理员 403；缺少 CSRF 403", async () => {
   for (const method of ["get", "put", "delete"] as const) assert.equal((await request(app)[method]("/api/admin/seo").send({})).status, 401, method);
-  const plain = createAdmin("seo-plain-admin", "isolated-password-2026", "admin");
-  assert.ok(plain.ok); if (!plain.ok) return;
-  const session = createAdminSession(plain.id, "test", "test");
-  const asPlain = (method: "get" | "put" | "delete") => request(app)[method]("/api/admin/seo").set("Cookie", `bm_admin=${session.token}`).set("x-csrf-token", session.csrfToken).send(full({}, 0));
+  const session = createTestAdminSession({ username: "seo-plain-admin", role: "admin" });
+  const asPlain = (method: "get" | "put" | "delete") => request(app)[method]("/api/admin/seo").set("Cookie", session.cookie).set("x-csrf-token", session.csrf).send(full({}, 0));
   for (const method of ["get", "put", "delete"] as const) assert.equal((await asPlain(method)).status, 403, method);
   const { agent } = await superadmin();
   assert.equal((await agent.get("/api/admin/seo")).status, 200);

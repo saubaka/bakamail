@@ -40,12 +40,12 @@ test("邀请码开通页复刻登录页的标题位置，品牌位用主题 logo
   assert.match(register, /v-model:formReadyAt="formReadyAt"/);
 });
 
-test("登录、后台登录、忘记密码页脚用 Github 链接，不再出现“自建邮局的网页端”，样式与首页页脚链接一致", () => {
+test("登录与忘记密码页脚用 Github 链接，不再出现“自建邮局的网页端”，样式与首页页脚链接一致", () => {
   const note = source("components/RepositoryNote.vue");
   assert.match(note, /<a :href="repositoryUrl" target="_blank" rel="noopener noreferrer">Github<\/a>/);
   assert.doesNotMatch(note.slice(0, note.indexOf("<script")), /本项目已开源|开源仓库/);
   assert.match(note, /SEO_REPOSITORY_URL/);
-  for (const view of ["views/LoginView.vue", "views/admin/AdminLoginView.vue", "views/PasswordResetView.vue"]) {
+  for (const view of ["views/LoginView.vue", "views/PasswordResetView.vue"]) {
     const text = source(view);
     assert.match(text, /<RepositoryNote \/>/, `${view} 页脚缺少 Github 链接`);
     assert.match(text, /import RepositoryNote from/);

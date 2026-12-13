@@ -8,6 +8,14 @@ import { SessionRequests } from "../auth/sessionRequests.ts";
 import { useContactStore } from "./contacts.ts";
 import { useComposeStore } from "./compose.ts";
 import { usePreferenceStore } from "./preferences.ts";
+import { useAdminSessionStore } from "./adminSession.ts";
+
+export type SessionAdmin = {
+  username: string;
+  displayName: string;
+  role: "superadmin" | "admin" | "auditor";
+  permissions: string[];
+};
 
 type SessionResponse = {
   mailbox: string;
@@ -16,6 +24,7 @@ type SessionResponse = {
   expiresAt: string;
   liveConnections: number;
   maxMessageBytes: number;
+  admin?: SessionAdmin | null;
 };
 
 const requests = new WeakMap<object, SessionRequests<SessionResponse>>();
@@ -32,9 +41,13 @@ export const useSessionStore = defineStore("mail-session", {
     expiresAt: "",
     liveConnections: 0,
     maxMessageBytes: 33_554_432,
+    admin: null as SessionAdmin | null,
     ready: false,
     loading: false,
   }),
+  getters: {
+    isAdmin: (state): boolean => Boolean(state.admin),
+  },
   actions: {
     async restore(force = false): Promise<void> {
       const request = runtime(this);
@@ -46,6 +59,8 @@ export const useSessionStore = defineStore("mail-session", {
         this.expiresAt = data.expiresAt;
         this.liveConnections = data.liveConnections;
         this.maxMessageBytes = data.maxMessageBytes;
+        this.admin = data.admin ?? null;
+        if (!this.admin) useAdminSessionStore().clear();
         setCsrfToken(data.csrfToken);
         this.ready = true;
       }, () => { this.loading = false; }, force);
@@ -53,6 +68,7 @@ export const useSessionStore = defineStore("mail-session", {
     clear(): void {
       runtime(this).invalidate();
       setCsrfToken("");
+      useAdminSessionStore().clear();
       useRealtimeStore().stop();
       useMailboxStore().clear();
       useMessageStore().clear();

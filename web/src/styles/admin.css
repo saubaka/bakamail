@@ -35,6 +35,11 @@
 .admin-rail.is-collapsed .admin-rail__text { opacity: 0; pointer-events: none; }
 .admin-rail.is-collapsed .admin-rail__brand { display: none; }
 .admin-rail.is-collapsed .admin-rail__head { justify-content: center; padding: 0; }
+.admin-rail__back { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: center; gap: 10px; height: 36px; padding: 0 12px; border-radius: var(--r-pill); color: var(--ink-2); font-size: 13px; font-weight: 550; text-decoration: none; transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
+.admin-rail__back:hover { background: var(--surface-2); color: var(--ink); }
+.admin-rail__back:focus-visible { outline: 2px solid var(--blue-400); outline-offset: 2px; }
+.admin-rail.is-collapsed .admin-rail__back { grid-template-columns: 20px; justify-content: center; padding: 0; }
+.admin-rail.is-collapsed .admin-rail__back > .admin-rail__text { display: none; }
 .admin-rail__search { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 10px; height: 40px; padding: 0 8px 0 13px; border: 0; border-radius: var(--r-pill); background: var(--surface-2); color: var(--ink-3); font-size: 13px; text-align: left; cursor: pointer; box-shadow: inset 0 0 0 1px var(--line); transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease), transform .45s var(--spring); }
 .admin-rail__search:hover { background: var(--surface); color: var(--ink); }
 .admin-rail.is-collapsed .admin-rail__search { grid-template-columns: 20px; justify-content: center; padding: 0; }

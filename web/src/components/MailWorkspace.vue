@@ -70,6 +70,20 @@
             :aria-hidden="isDesktop && !desktopSidebarExpanded ? 'true' : undefined"
           />
         </div>
+        <div v-if="session.isAdmin" class="dock-admin-bar">
+          <button
+            v-press-feedback
+            class="dock-admin-entry"
+            type="button"
+            :disabled="!isDesktop && navigationBusy"
+            :title="collapsedTitle('管理后台')"
+            aria-label="进入管理后台"
+            @click="openAdmin"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-2.9 8.4-7 10-4.1-1.6-7-5.4-7-10V6l7-3z M9.5 12.2l1.8 1.8 3.5-3.8" /></svg>
+            <span class="desktop-sidebar-label">管理后台</span>
+          </button>
+        </div>
         <footer class="dock-account">
           <div class="dock-account-identity">
             <span class="dock-account-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M5 21v-2a7 7 0 0 1 14 0v2" /></svg></span>
@@ -352,6 +366,11 @@ async function compose() {
   if (restoreToMobileTrigger) menuTrigger.value?.focus({ preventScroll: true });
   if (actions.value) actions.value.compose();
   else await router.push({ path: "/mail", query: { compose: "new" } });
+}
+async function openAdmin() {
+  if (!isDesktop.value && navigationBusy.value) return;
+  await closeMenu(false);
+  await router.push("/admin/overview");
 }
 async function logout() {
   if (logoutBusy.value) return;

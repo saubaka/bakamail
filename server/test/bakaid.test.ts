@@ -21,8 +21,7 @@ const { createApp } = await import("../src/app.ts");
 const { MailboxSession } = await import("../src/mail/session.ts");
 const { db } = await import("../src/db.ts");
 const { setFetcher } = await import("../src/bakaid/oidc.ts");
-const { entrySettings } = await import("../src/admin/installation.ts");
-const { base32Decode, totpAt, TOTP_PERIOD } = await import("../src/admin/totp.ts");
+const { createTestAdminSession } = await import("./support/admin-session.ts");
 const { default: request } = await import("./support/loopback-request.ts");
 
 // ---------- 邮局：密码表代替 IMAP ----------
@@ -104,18 +103,20 @@ setFetcher(async (input, init) => {
 let lastSub = LUNA.sub;
 let lastUser: User = LUNA;
 
-const app = createApp({ bootstrapAdmin: true, log: () => undefined });
+const app = createApp({ bootstrapAdmin: false, log: () => undefined });
 test.afterEach(() => { db.exec("delete from security_budgets"); provider.tamper = ""; });
 
-const admin = request.agent(app);
-let adminCsrf = "";
-async function adminLogin(agent = admin, extra: Record<string, string> = {}) {
-  const challenge = await request(app).get("/api/admin/human-check");
-  const response = await agent.post("/api/admin/auth/login").set("origin", "https://mail.example.test")
-    .send({ username: "admin", password: "baka-mail-test-2026", humanNonce: challenge.body.data.nonce, humanAnswer: "ABCD", ...extra });
-  return response;
-}
-const adminCall = (method: "get" | "put" | "post" | "delete", path: string) => admin[method](path).set("x-csrf-token", adminCsrf);
+const rootAdmin = createTestAdminSession({
+  username: "root_admin",
+  displayName: "Root Admin",
+  role: "superadmin",
+  sub: "root_admin_sub_00000001",
+  issuer: ISSUER,
+  mailbox: "root_admin@example.test",
+});
+const adminCsrf = rootAdmin.csrf;
+const adminCall = (method: "get" | "put" | "post" | "patch" | "delete", path: string) =>
+  request(app)[method](path).set("Cookie", rootAdmin.cookie).set("x-csrf-token", adminCsrf);
 
 /** 浏览器：从开始地址跳到 Baka ID，同意后带着授权码回来；返回回调的去向 */
 async function roundTrip(agent: ReturnType<typeof request.agent>, startUrl: string | Promise<string>, user: User,
@@ -136,10 +137,7 @@ async function startLogin(agent: ReturnType<typeof request.agent>, query = ""): 
 }
 
 test("设置：检查连接通过前不能启用；密钥不对时检查失败；通过后才对外开放", async () => {
-  const login = await adminLogin();
-  assert.equal(login.status, 200);
-  adminCsrf = login.body.data.csrfToken;
-  assert.deepEqual((await request(app).get("/api/bakaid/config")).body.data, { login: false, adminLogin: false });
+  assert.deepEqual((await request(app).get("/api/bakaid/config")).body.data, { login: false });
   const view = await adminCall("get", "/api/admin/bakaid");
   assert.equal(view.body.data.callbackUrl, "https://mail.example.test/api/bakaid/callback");
   assert.equal(view.body.data.startUrl, "https://mail.example.test/api/bakaid/start");
@@ -161,7 +159,7 @@ test("设置：检查连接通过前不能启用；密钥不对时检查失败�
   const enabled = await adminCall("put", "/api/admin/bakaid").send({ enabled: true });
   assert.equal(enabled.status, 200);
   assert.equal(enabled.body.data.active, true);
-  assert.deepEqual((await request(app).get("/api/bakaid/config")).body.data, { login: true, adminLogin: false });
+  assert.deepEqual((await request(app).get("/api/bakaid/config")).body.data, { login: true });
   // 改了密钥，之前的检查不再算数，功能随之停用
   await adminCall("put", "/api/admin/bakaid").send({ secret: `${SECRET}x` });
   assert.equal((await request(app).get("/api/bakaid/config")).body.data.login, false);
@@ -285,55 +283,57 @@ test("在设置里关联：要输入邮箱密码；同一个 Baka ID 不能关�
   assert.equal((await roundTrip(after, startLogin(after), MARS)).location, "/login?bakaid=unlinked");
 });
 
-test("后台：入口不对时与不存在的接口一样；关联后可用 Baka ID 登录，开启二步验证时仍要动态码", async () => {
-  const base = entrySettings().adminBase;
-  const anonymous = request.agent(app);
-  const start = (entry: string) => anonymous.post("/api/admin/auth/bakaid/start").set("origin", "https://mail.example.test").send({ entry });
-  assert.equal((await start("/not-the-entry")).status, 404);
-  assert.equal((await start(base)).status, 409, "没开后台登录时不能用");
-  await adminCall("put", "/api/admin/bakaid").send({ adminLogin: true });
-  assert.deepEqual((await request(app).get("/api/bakaid/config")).body.data, { login: true, adminLogin: true });
-  const notLinked = await roundTrip(anonymous, start(base).then((r) => r.body.data.url), LUNA);
-  assert.equal(notLinked.location, `${base}?bakaid=unlinked`);
-  const maxAge = new URL((await start(base)).body.data.url).searchParams.get("max_age");
-  assert.equal(maxAge, "900");
+test("统一后台鉴权：绑定 Baka ID 管理员身份后，无论用密码或 Baka ID 登录邮箱都激活后台权限；旧独立后台登录接口已移除", async () => {
+  // 旧独立后台登录/Baka ID 绑定/TOTP 接口全部不存在
+  assert.equal((await adminCall("post", "/api/admin/auth/bakaid/start").send({})).status, 404);
+  assert.equal((await adminCall("post", "/api/admin/auth/bakaid/link").send({})).status, 404);
+  assert.equal((await adminCall("post", "/api/admin/auth/totp/setup").send({})).status, 404);
 
-  // 管理员在后台关联自己的 Baka ID：要后台密码
-  assert.equal((await adminCall("post", "/api/admin/auth/bakaid/link").send({ password: "wrong" })).status, 401);
-  const link = await adminCall("post", "/api/admin/auth/bakaid/link").send({ password: "baka-mail-test-2026" });
-  const linked = await roundTrip(admin, link.body.data.url, LUNA);
-  assert.equal(linked.location, `${base}/security?bakaid=linked`);
-  assert.equal((await adminCall("get", "/api/admin/auth/bakaid")).body.data.link.username, "luna");
+  // 未授权管理员身份前，luna 登录后 admin 为 null，访问后台返回 403
+  const before = request.agent(app);
+  assert.equal((await roundTrip(before, startLogin(before), LUNA)).location, "/mail");
+  assert.equal((await before.get("/api/auth/me")).body.data.admin, null);
+  assert.equal((await before.get("/api/admin/auth/me")).status, 403);
 
-  // 没开二步验证：直接进入后台
-  const fresh = request.agent(app);
-  const direct = await roundTrip(fresh, fresh.post("/api/admin/auth/bakaid/start").set("origin", "https://mail.example.test").send({ entry: base }).then((r) => r.body.data.url), LUNA);
-  assert.equal(direct.location, `${base}/overview`);
-  assert.equal((await fresh.get("/api/admin/auth/me")).body.data.username, "admin");
-  // Baka ID 上次登录太久之前：要求重新登录
-  const stale = request.agent(app);
-  const old = await roundTrip(stale, stale.post("/api/admin/auth/bakaid/start").set("origin", "https://mail.example.test").send({ entry: base }).then((r) => r.body.data.url), LUNA, { authAgo: 3600 });
-  assert.equal(old.location, `${base}?bakaid=reauth`);
+  // 在后台把已关联 Baka ID 的 luna 授予 admin 角色
+  const list = await adminCall("get", "/api/admin/admins");
+  assert.equal(list.status, 200);
+  assert.ok(list.body.data.candidates.some((c: { mailbox: string }) => c.mailbox === "luna@example.test"));
+  const granted = await adminCall("post", "/api/admin/admins").send({ mailbox: "luna@example.test", role: "admin" });
+  assert.equal(granted.status, 200);
+  const lunaAdminId = granted.body.data.id as number;
 
-  // 开启二步验证后：Baka ID 之后还要动态码
-  const setup = await adminCall("post", "/api/admin/auth/totp/setup");
-  const secret = base32Decode(setup.body.data.secret);
-  const step = Math.floor(Date.now() / 1000 / TOTP_PERIOD);
-  assert.equal((await adminCall("post", "/api/admin/auth/totp/enable").send({ code: totpAt(secret, step) })).status, 200);
-  const twoStep = request.agent(app);
-  const pendingTotp = await roundTrip(twoStep, twoStep.post("/api/admin/auth/bakaid/start").set("origin", "https://mail.example.test").send({ entry: base }).then((r) => r.body.data.url), LUNA);
-  const match = /^(.*)\?bakaid=totp#bakaid-ticket=([A-Za-z0-9_-]+)$/.exec(pendingTotp.location);
-  assert.ok(match, pendingTotp.location);
-  assert.equal(match[1], base);
-  assert.ok(!pendingTotp.cookies.some((cookie) => cookie.startsWith("bm_admin=")));
-  assert.equal((await twoStep.get("/api/admin/auth/me")).status, 401);
-  const verified = await twoStep.post("/api/admin/auth/login/totp").set("origin", "https://mail.example.test").send({ ticket: match[2], code: totpAt(secret, step + 1) });
-  assert.equal(verified.status, 200);
-  assert.equal((await twoStep.get("/api/admin/auth/me")).body.data.username, "admin");
+  // Baka ID 登录激活管理员身份
+  const viaBakaId = request.agent(app);
+  assert.equal((await roundTrip(viaBakaId, startLogin(viaBakaId), LUNA)).location, "/mail");
+  const meBaka = await viaBakaId.get("/api/auth/me");
+  assert.equal(meBaka.body.data.admin.username, "luna");
+  assert.equal(meBaka.body.data.admin.role, "admin");
+  const adminMe = await viaBakaId.get("/api/admin/auth/me");
+  assert.equal(adminMe.status, 200);
+  assert.equal(adminMe.body.data.mailbox, "luna@example.test");
 
-  assert.equal((await adminCall("delete", "/api/admin/auth/bakaid")).body.data.unlinked, true);
-  const gone = request.agent(app);
-  assert.equal((await roundTrip(gone, gone.post("/api/admin/auth/bakaid/start").set("origin", "https://mail.example.test").send({ entry: base }).then((r) => r.body.data.url), LUNA)).location, `${base}?bakaid=unlinked`);
+  // 邮箱密码登录同样激活管理员身份
+  const viaPassword = request.agent(app);
+  const pwLogin = await viaPassword.post("/api/auth/login").set("origin", "https://mail.example.test")
+    .send({ account: "luna", password: "Brand-New-Mailbox-77-Kite" });
+  assert.equal(pwLogin.status, 200);
+  assert.equal((await viaPassword.get("/api/auth/me")).body.data.admin.role, "admin");
+  assert.equal((await viaPassword.get("/api/admin/auth/me")).status, 200);
+
+  // 停用后立即失去后台权限，但邮箱会话仍可用
+  assert.equal((await adminCall("patch", `/api/admin/admins/${lunaAdminId}`).send({ active: false })).status, 200);
+  assert.equal((await viaPassword.get("/api/admin/auth/me")).status, 403);
+  assert.equal((await viaPassword.get("/api/auth/me")).body.data.admin, null);
+
+  // 移除管理员后不再具备后台身份，且不能移除最后一位启用的超级管理员
+  assert.equal((await adminCall("delete", `/api/admin/admins/${lunaAdminId}`)).status, 200);
+  assert.equal((await adminCall("delete", `/api/admin/admins/${rootAdmin.admin!.id}`)).status, 409);
+
+  // 管理员不能在后台强制解绑自己当前邮箱的 Baka ID（自锁保护）
+  const selfUnlink = await adminCall("post", "/api/admin/accounts/bakaid/unlink")
+    .send({ account: rootAdmin.mailbox, confirm: true });
+  assert.equal(selfUnlink.status, 409);
 });
 
 test("后台解除某个邮箱的关联；删除邮箱时关联一并清理", async () => {
@@ -352,7 +352,7 @@ test("后台解除某个邮箱的关联；删除邮箱时关联一并清理", as
 
 test("注册模式「仅 Baka ID」：先在 Baka ID 验证，再填账号名与密码；邮箱自动连接，注册后直接登录；同一个 Baka ID 只开通一个邮箱", async () => {
   const NOVA: User = { sub: "n0v4n0v4n0v4n0v4n0v4n0v4", username: "nova", name: "Nova" };
-  const security = (body: Record<string, unknown>) => admin.patch("/api/admin/security").set("x-csrf-token", adminCsrf).send(body);
+  const security = (body: Record<string, unknown>) => adminCall("patch", "/api/admin/security").send(body);
   const register = (agent: ReturnType<typeof request.agent>, body: Record<string, unknown>) =>
     agent.post("/api/auth/register").set("origin", "https://mail.example.test").send(body);
   assert.equal((await request(app).get("/api/auth/registration").set("origin", "https://mail.example.test")).body.data.mode, "invite");
@@ -399,12 +399,12 @@ test("注册模式「仅 Baka ID」：先在 Baka ID 验证，再填账号名与
 
 test("停用后：按钮消失，开始与回调都回到登录页", async () => {
   await adminCall("put", "/api/admin/bakaid").send({ enabled: false });
-  assert.deepEqual((await request(app).get("/api/bakaid/config")).body.data, { login: false, adminLogin: false });
+  assert.deepEqual((await request(app).get("/api/bakaid/config")).body.data, { login: false });
   assert.equal((await request(app).get("/api/bakaid/start")).headers.location, "/login?bakaid=off");
   // 选了仅 Baka ID、Baka ID 又停用：注册实际关闭；停用期间不能再改成仅 Baka ID
   assert.equal((await request(app).get("/api/auth/registration").set("origin", "https://mail.example.test")).body.data.mode, "closed");
   assert.equal((await request(app).get("/api/bakaid/register")).headers.location, "/register?bakaid=register-off");
-  const security = (body: Record<string, unknown>) => admin.patch("/api/admin/security").set("x-csrf-token", adminCsrf).send(body);
+  const security = (body: Record<string, unknown>) => adminCall("patch", "/api/admin/security").send(body);
   assert.equal((await security({ registrationMode: "invite" })).status, 200);
   const blocked = await security({ registrationMode: "bakaid" });
   assert.equal(blocked.status, 409);

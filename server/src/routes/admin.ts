@@ -11,49 +11,40 @@ import {
   sendJson,
 } from "../http/kit.ts";
 import {
-  ADMIN_COOKIE,
+  LEGACY_ADMIN_COOKIE,
+  MAIL_COOKIE,
   listAdminSessions,
-  revokeAdminSession,
-  revokeAdminSessionsFor,
+  revokeAdminSessionById,
+  revokeMailSession,
 } from "../http/session.ts";
 import { requireAdmin, requireCsrf, requirePermission } from "../http/auth.ts";
-import { issueHumanCheck } from "../security/humanCheck.ts";
-import { clientAddress, fingerprint } from "../security/identity.ts";
 import {
   blockIdentity,
   globalFailureCount,
   globalAttemptCount,
   listBlockedIdentities,
   listLoginLogs,
-  loginRiskBackoff,
-  completeLoginAttempt,
-  reserveLoginAttempt,
   failureLimit,
-  isIdentityBlocked,
   limitWindowMs,
-  loginLimitState,
-  recordLoginAttempt,
   unblockIdentity,
 } from "../security/rateLimit.ts";
 import { listAuditLogs, recordAudit } from "../security/audit.ts";
 import {
   countAdmins,
-  createAdmin,
   findAdminById,
+  grantBakaIdAdmin,
   type AdminRole,
-  type AdminUser,
   hasPermission,
+  listAdminCandidates,
   listAdmins,
+  markAdminLogin,
   permissionList,
+  removeAdmin,
   setAdminActive,
-  setAdminPassword,
   setAdminRole,
   normalizeRole,
-  verifyAdminCredentials,
 } from "../admin/accounts.ts";
 import { checkInvite, createInvite, listInvites, revokeInvite } from "../admin/invites.ts";
-import { beginTotpSetup, checkTicket, confirmTotpSetup, consumeTicket, disableTotp, issueLoginTicket, TICKET_TTL_MS,
-  totpEnabled, totpState, verifySecondFactor } from "../admin/totp.ts";
 import { mailboxStats, queueEntries, statsAvailable } from "../admin/mailstats.ts";
 import { hasLocalMailboxData, localMailboxOwners, purgeLocalMailboxData } from "../admin/accountCleanup.ts";
 import { domainCheck } from "../admin/domainCheck.ts";
@@ -68,156 +59,46 @@ import {
   repairMailbox,
   runMaddy,
 } from "../mail/accounts.ts";
-import { dropSessionsForMailbox } from "../mail/registry.ts";
-import { listMailboxLinks, markMailboxPasswordStale } from "../bakaid/store.ts";
-import { activeBakaId } from "../bakaid/settings.ts";
-import { bakaidAdminAuthRouter, bakaidAdminRouter } from "./bakaidAdmin.ts";
-import { beginAdminSession } from "../admin/sessionStart.ts";
+import { dropSession, dropSessionsForMailbox } from "../mail/registry.ts";
+import { listMailboxLinks, mailboxLink, markMailboxPasswordStale } from "../bakaid/store.ts";
+import { activeBakaId, readBakaId } from "../bakaid/settings.ts";
+import { bakaidAdminRouter } from "./bakaidAdmin.ts";
 import { revokeMailSessionsFor } from "../http/session.ts";
 import { isManageableLocalAccount, isValidLocalAccount, normalizeMailboxAccount } from "../mail/session.ts";
 
 const unmanageableAccount = () => `这个地址不是本站邮件域名 @${config.mail.domain} 下的邮箱，后台不能直接管理`;
 import { passwordProblem } from "../security/passwords.ts";
 import { REGISTRATION_MODES, registrationLimits, registrationMode } from "../security/registration.ts";
-import { admitLogin, rejectLoginBusy } from "../security/loginGuard.ts";
 import { humanVerificationRouter } from "./humanVerification.ts";
 import { seoRouter } from "./seo.ts";
 import { railBadges } from "../admin/navBadges.ts";
-import { anonymousRequestBudget, enforceBudget } from "../security/abuse.ts";
 import { appearanceRouter } from "./appearance.ts";
-import { inviteLimitsProblem } from '../../../shared/invitePolicy.ts';
+import { inviteLimitsProblem } from "../../../shared/invitePolicy.ts";
 
 export const adminRouter = Router();
 
-const ADMIN_LOGIN_PURPOSE = "admin-login";
+adminRouter.use(requireAdmin, requireCsrf);
 
-adminRouter.get("/human-check", (request, response) => {
-  const address = clientAddress(
-    request.headers as Record<string, unknown>,
-    request.socket.remoteAddress,
-  );
-  const identity = fingerprint(ADMIN_LOGIN_PURPOSE, address);
-  const challenge = issueHumanCheck(ADMIN_LOGIN_PURPOSE, identity, fingerprint("auth-source", address));
-  ok(response, {
-    nonce: challenge.nonce,
-    image: challenge.imageData,
-    expiresIn: challenge.expiresIn,
-  });
-});
-
-function startAdminSession(request: Request, response: Response, admin: AdminUser, identity: string,
-  method: "password" | "totp" | "recovery"): void {
-  const created = beginAdminSession(request, response, admin, identity, method);
-  ok(response, {
-    username: admin.username,
-    role: admin.role,
-    permissions: permissionList(admin.role),
-    csrfToken: created.csrfToken,
-    expiresAt: created.expiresAt,
-  });
-}
-
-adminRouter.post("/auth/login", anonymousRequestBudget("admin-login"), async (request, response) => {
-  const body = await readJson<{
-    username?: string;
-    password?: string;
-    humanNonce?: string;
-    humanAnswer?: string;
-  }>(request);
-  const address = clientAddress(
-    request.headers as Record<string, unknown>,
-    request.socket.remoteAddress,
-  );
-  const identity = fingerprint(ADMIN_LOGIN_PURPOSE, address);
-  const username = String(body.username ?? "").trim().toLowerCase().slice(0, 200);
-  if (!(await admitLogin(ADMIN_LOGIN_PURPOSE, identity, username, fingerprint("auth-source", address),
-    String(body.humanNonce ?? ""), String(body.humanAnswer ?? ""), response))) return;
-  const password = String(body.password ?? "");
-  if (!username || !password || password.length > 200) { fail(response, 400, "请输入有效的账号名和密码"); return; }
-  const attemptId = reserveLoginAttempt(ADMIN_LOGIN_PURPOSE, identity, username);
-  if (attemptId === null) { rejectLoginBusy(response); return; }
-  let success = false, attemptFinished = false;
-  try {
-  await loginRiskBackoff(ADMIN_LOGIN_PURPOSE, identity, username);
-  const verified = await verifyAdminCredentials(username, password);
-  if (!verified.ok) {
-    completeLoginAttempt(attemptId, false, "bad-credentials");
-    if (globalFailureCount(15 * 60_000) >= getIntSetting("global_failure_alert", config.security.globalFailureAlert)) {
-      recordAudit({
-        actorType: "system",
-        action: "admin-login.global-threshold",
-        summary: "后台登录失败全局阈值告警",
-        identityHash: identity,
-      });
-    }
-    fail(response, 401, verified.reason);
-    return;
+adminRouter.post("/auth/logout", async (request, response) => {
+  const context = request.mail;
+  if (context) {
+    revokeMailSession(context.sessionRow.id);
+    await dropSession(context.sessionRow.id);
   }
-
-  if (totpEnabled(verified.admin.id)) {
-    completeLoginAttempt(attemptId, false, "totp-pending");
-    attemptFinished = true;
-    ok(response, { totpRequired: true, ticket: issueLoginTicket(verified.admin.id, identity), expiresInSeconds: TICKET_TTL_MS / 1000 });
-    return;
-  }
-  success = true;
-  startAdminSession(request, response, verified.admin, identity, "password");
-  } finally { if (!attemptFinished) completeLoginAttempt(attemptId, success, success ? "ok" : "interrupted"); }
-});
-
-adminRouter.post("/auth/login/totp", anonymousRequestBudget("admin-login"), async (request, response) => {
-  const body = await readJson<{ ticket?: string; code?: string }>(request, { maxBytes: 2048 });
-  const address = clientAddress(request.headers as Record<string, unknown>, request.socket.remoteAddress);
-  const identity = fingerprint(ADMIN_LOGIN_PURPOSE, address);
-  if (isIdentityBlocked(identity)) {
-    sendJson(response, 403, { ok: false, code: "source_blocked", data: null, error: "该来源已被禁止登录，请联系管理员" });
-    return;
-  }
-  const state = loginLimitState(ADMIN_LOGIN_PURPOSE, identity);
-  if (state.limited) {
-    response.setHeader("retry-after", String(state.retryAfterSeconds));
-    sendJson(response, 429, { ok: false, code: "login_cooldown", error: "失败次数过多，请等待冷却结束后再试",
-      data: { retryAfterSeconds: state.retryAfterSeconds } });
-    return;
-  }
-  const ticket = checkTicket(String(body.ticket ?? ""), identity);
-  if (!ticket.ok) {
-    fail(response, 401, "登录已超时或已失效，请重新输入账号和密码");
-    return;
-  }
-  const admin = findAdminById(ticket.adminId);
-  if (!admin || !admin.is_active) {
-    consumeTicket(ticket.id);
-    fail(response, 401, "管理员账号不可用");
-    return;
-  }
-  const method = verifySecondFactor(admin.id, String(body.code ?? ""));
-  if (!method) {
-    recordLoginAttempt(ADMIN_LOGIN_PURPOSE, identity, admin.username, false, "bad-totp");
-    fail(response, 401, "验证码不正确，请核对验证器应用中的 6 位数字，或使用恢复码");
-    return;
-  }
-  if (!consumeTicket(ticket.id)) {
-    fail(response, 401, "登录已失效，请重新输入账号和密码");
-    return;
-  }
-  recordLoginAttempt(ADMIN_LOGIN_PURPOSE, identity, admin.username, true, "ok");
-  startAdminSession(request, response, admin, identity, method);
-});
-
-adminRouter.post("/auth/logout", requireAdmin, requireCsrf, (request, response) => {
-  const context = request.admin;
-  if (context) revokeAdminSession(context.sessionRow.id);
-  clearCookie(response, ADMIN_COOKIE);
+  clearCookie(response, MAIL_COOKIE);
+  clearCookie(response, LEGACY_ADMIN_COOKIE);
   ok(response, { loggedOut: true });
 });
 
-adminRouter.get("/auth/me", requireAdmin, (request, response) => {
+adminRouter.get("/auth/me", (request, response) => {
   const context = request.admin;
   if (!context) return;
+  markAdminLogin(context.admin.id);
   ok(response, {
+    id: context.admin.id,
     username: context.admin.username,
     displayName: context.admin.display_name,
+    mailbox: context.sessionRow.mailbox,
     role: context.role,
     permissions: permissionList(context.role),
     csrfToken: context.sessionRow.csrf_token,
@@ -226,58 +107,12 @@ adminRouter.get("/auth/me", requireAdmin, (request, response) => {
   });
 });
 
-adminRouter.use(bakaidAdminAuthRouter);
-
-adminRouter.use(requireAdmin, requireCsrf);
 adminRouter.use(bakaidAdminRouter);
 adminRouter.use(appearanceRouter);
 adminRouter.use(humanVerificationRouter);
 adminRouter.use(seoRouter);
 
 adminRouter.get("/nav-badges", (request, response) => { ok(response, railBadges(request.admin!.admin.role as AdminRole)); });
-
-function totpBudget(request: Request): void {
-  enforceBudget("admin-totp", fingerprint("admin-totp", clientAddress(request.headers as Record<string, unknown>, request.socket.remoteAddress)));
-}
-
-adminRouter.get("/auth/totp", (request, response) => {
-  ok(response, totpState(request.admin!.admin.id));
-});
-
-adminRouter.post("/auth/totp/setup", (request, response) => {
-  totpBudget(request);
-  const admin = request.admin!.admin;
-  const setup = beginTotpSetup(admin.id, admin.username);
-  if (!setup) { fail(response, 409, "二步验证已经启用；如需重新绑定，请先停用再重新启用"); return; }
-  recordAudit({ actorType: "admin", actor: admin.username, action: "admin.totp.setup-started", targetType: "admin",
-    targetId: String(admin.id), requestId: requestId(request) });
-  ok(response, setup);
-});
-
-adminRouter.post("/auth/totp/enable", async (request, response) => {
-  totpBudget(request);
-  const admin = request.admin!.admin;
-  const body = await readJson<{ code?: string }>(request, { maxBytes: 1024 });
-  const recoveryCodes = confirmTotpSetup(admin.id, String(body.code ?? "").trim());
-  if (!recoveryCodes) { fail(response, 400, "验证码不正确，请核对验证器应用中的 6 位数字和手机时间后重试"); return; }
-  recordAudit({ actorType: "admin", actor: admin.username, action: "admin.totp.enabled", targetType: "admin",
-    targetId: String(admin.id), requestId: requestId(request) });
-  ok(response, { recoveryCodes });
-});
-
-adminRouter.post("/auth/totp/disable", async (request, response) => {
-  totpBudget(request);
-  const admin = request.admin!.admin;
-  const body = await readJson<{ password?: string; code?: string }>(request, { maxBytes: 2048 });
-  const password = String(body.password ?? "");
-  const checked = password && password.length <= 200 ? await verifyAdminCredentials(admin.username, password) : { ok: false as const };
-  if (!checked.ok) { fail(response, 401, "密码不正确"); return; }
-  if (!verifySecondFactor(admin.id, String(body.code ?? ""))) { fail(response, 401, "验证码不正确"); return; }
-  disableTotp(admin.id);
-  recordAudit({ actorType: "admin", actor: admin.username, action: "admin.totp.disabled", targetType: "admin",
-    targetId: String(admin.id), requestId: requestId(request) });
-  ok(response, { disabled: true });
-});
 
 adminRouter.get("/overview", requirePermission("mail.account.read"), async (_request, response) => {
   const stats = mailboxStats();
@@ -735,8 +570,6 @@ adminRouter.get("/security", requirePermission("system.audit.read"), (_request, 
   ok(response, {
     loginMaxFailures: failureLimit("mail-login"),
     loginLockMinutes: limitWindowMs("mail-login") / 60_000,
-    adminLoginMaxFailures: failureLimit("admin-login"),
-    adminLoginLockMinutes: limitWindowMs("admin-login") / 60_000,
     registerMaxPerHour: registrationLimits().perHour,
     registerMaxPerDay: registrationLimits().perDay,
     globalFailureAlert: getIntSetting(
@@ -758,8 +591,6 @@ adminRouter.patch(
     const numeric: [string, string, number, number][] = [
       ["loginMaxFailures", "login_max_failures", 3, 20],
       ["loginLockMinutes", "login_lock_minutes", 1, 180],
-      ["adminLoginMaxFailures", "admin_login_max_failures", 3, 20],
-      ["adminLoginLockMinutes", "admin_login_lock_minutes", 1, 180],
       ["registerMaxPerHour", "register_max_per_hour", 1, 100],
       ["registerMaxPerDay", "register_max_per_day", 1, 1000],
       ["globalFailureAlert", "global_failure_alert", 5, 10_000],
@@ -803,53 +634,88 @@ adminRouter.patch(
 );
 
 adminRouter.get("/sessions", requirePermission("system.audit.read"), (_request, response) => {
-  ok(response, { sessions: listAdminSessions() });
+  ok(response, { sessions: listAdminSessions(readBakaId().issuer) });
 });
 
 adminRouter.post(
   "/sessions/:id/revoke",
   requirePermission("system.security.write"),
-  (request, response) => {
-    if (!revokeAdminSession(String(request.params.id))) {
+  async (request, response) => {
+    const id = String(request.params.id);
+    if (!revokeAdminSessionById(id, readBakaId().issuer)) {
       fail(response, 404, "会话不存在或已下线");
       return;
     }
+    await dropSession(id);
     recordAudit({
       actorType: "admin",
       actor: request.admin?.admin.username ?? "",
       action: "admin.session.revoke",
-      targetType: "admin-session",
-      targetId: String(request.params.id),
+      targetType: "mail-session",
+      targetId: id,
       requestId: requestId(request),
     });
-    ok(response, { revoked: request.params.id });
+    ok(response, { revoked: id });
   },
 );
 
 adminRouter.get("/admins", requirePermission("system.admin.write"), (request, response) => {
+  const issuer = readBakaId().issuer;
   ok(response, {
     admins: listAdmins(),
+    candidates: listAdminCandidates(issuer),
+    issuer,
     currentRole: request.admin?.role ?? "auditor",
+    currentAdminId: request.admin?.admin.id ?? 0,
   });
 });
 
 adminRouter.post("/admins", requirePermission("system.admin.write"), async (request, response) => {
   const body = await readJson<{
-    username?: string;
-    password?: string;
+    mailbox?: string;
     role?: string;
+    issuer?: string;
+    sub?: string;
+    username?: string;
     displayName?: string;
   }>(request);
   if (body.role && !["superadmin", "admin", "auditor"].includes(body.role)) {
     fail(response, 400, "未知管理员角色");
     return;
   }
-  const created = createAdmin(
-    String(body.username ?? ""),
-    String(body.password ?? ""),
-    normalizeRole(String(body.role ?? "auditor")),
-    String(body.displayName ?? ""),
-  );
+  const role = normalizeRole(String(body.role ?? "auditor"));
+  const configuredIssuer = readBakaId().issuer;
+  let grantInput: { issuer: string; sub: string; username: string; displayName: string; role: AdminRole };
+  if (typeof body.mailbox === "string" && body.mailbox.trim()) {
+    const mailbox = normalizeMailboxAccount(body.mailbox, config.mail.domain);
+    const link = mailboxLink(mailbox);
+    if (!link || link.issuer !== configuredIssuer) {
+      fail(response, 400, "该邮箱尚未连接当前 Baka ID，无法授予管理员权限");
+      return;
+    }
+    grantInput = {
+      issuer: link.issuer,
+      sub: link.sub,
+      username: link.username || mailbox.split("@")[0] || "",
+      displayName: link.name || link.username || mailbox,
+      role,
+    };
+  } else {
+    const sub = String(body.sub ?? "").trim();
+    const issuer = String(body.issuer ?? configuredIssuer).trim();
+    if (!sub || issuer !== configuredIssuer) {
+      fail(response, 400, "请选择已连接 Baka ID 的邮箱用户");
+      return;
+    }
+    grantInput = {
+      issuer,
+      sub,
+      username: String(body.username ?? "").trim(),
+      displayName: String(body.displayName ?? "").trim(),
+      role,
+    };
+  }
+  const created = grantBakaIdAdmin(grantInput);
   if (!created.ok) {
     fail(response, 400, created.error);
     return;
@@ -857,10 +723,10 @@ adminRouter.post("/admins", requirePermission("system.admin.write"), async (requ
   recordAudit({
     actorType: "admin",
     actor: request.admin?.admin.username ?? "",
-    action: "admin.create",
+    action: "admin.grant",
     targetType: "admin",
-    targetId: String(body.username ?? ""),
-    summary: `角色 ${body.role ?? "auditor"}`,
+    targetId: String(created.id),
+    summary: `授予 Baka ID @${grantInput.username || grantInput.sub} 角色 ${role}`,
     requestId: requestId(request),
   });
   ok(response, { id: created.id });
@@ -871,22 +737,20 @@ adminRouter.patch(
   requirePermission("system.admin.write"),
   async (request, response) => {
     const id = Number(request.params.id);
-    const body = await readJson<{ role?: string; active?: boolean; password?: string; resetTotp?: boolean }>(request);
+    const body = await readJson<{ role?: string; active?: boolean }>(request);
+    const allowed = new Set(["role", "active"]);
+    if (Object.keys(body).some((key) => !allowed.has(key))) {
+      fail(response, 400, "管理员更新包含不支持的字段");
+      return;
+    }
     const target = findAdminById(id);
-    if (!target) {
+    if (!target || !target.bakaid_sub) {
       fail(response, 404, "管理员不存在");
       return;
     }
     if (body.role && !["superadmin", "admin", "auditor"].includes(body.role)) {
       fail(response, 400, "未知管理员角色");
       return;
-    }
-    if (body.password) {
-      const problem = passwordProblem(String(body.password));
-      if (problem) {
-        fail(response, 400, problem);
-        return;
-      }
     }
     const removesLastSuperadmin =
       target.role === "superadmin" &&
@@ -897,30 +761,50 @@ adminRouter.patch(
       fail(response, 409, "不能停用或降权最后一个超级管理员");
       return;
     }
-    if (body.resetTotp === true) {
-      if (id === request.admin?.admin.id) { fail(response, 400, "请在“我的二步验证”里停用自己的二步验证"); return; }
-      disableTotp(id);
-      revokeAdminSessionsFor(id);
-    }
     if (body.role) setAdminRole(id, normalizeRole(body.role));
-    if (typeof body.active === "boolean") {
-      setAdminActive(id, body.active);
-      if (!body.active) revokeAdminSessionsFor(id);
-    }
-    if (body.password) {
-      setAdminPassword(id, String(body.password));
-      revokeAdminSessionsFor(id);
-    }
+    if (typeof body.active === "boolean") setAdminActive(id, body.active);
     recordAudit({
       actorType: "admin",
       actor: request.admin?.admin.username ?? "",
       action: "admin.update",
       targetType: "admin",
       targetId: String(id),
-      summary: JSON.stringify({ role: body.role, active: body.active, password: Boolean(body.password), resetTotp: body.resetTotp === true }),
+      summary: JSON.stringify({ role: body.role, active: body.active }),
       requestId: requestId(request),
     });
     ok(response, { updated: id });
+  },
+);
+
+adminRouter.delete(
+  "/admins/:id",
+  requirePermission("system.admin.write"),
+  (request, response) => {
+    const id = Number(request.params.id);
+    const target = findAdminById(id);
+    if (!target || !target.bakaid_sub) {
+      fail(response, 404, "管理员不存在");
+      return;
+    }
+    if (id === request.admin?.admin.id) {
+      fail(response, 409, "不能移除当前自己的管理员身份");
+      return;
+    }
+    if (target.role === "superadmin" && target.is_active === 1 && countAdmins("superadmin") <= 1) {
+      fail(response, 409, "不能移除最后一个超级管理员");
+      return;
+    }
+    removeAdmin(id);
+    recordAudit({
+      actorType: "admin",
+      actor: request.admin?.admin.username ?? "",
+      action: "admin.remove",
+      targetType: "admin",
+      targetId: String(id),
+      summary: `移除管理员 @${target.username}`,
+      requestId: requestId(request),
+    });
+    ok(response, { removed: id });
   },
 );
 
@@ -969,7 +853,7 @@ adminRouter.get("/backup", requirePermission("system.admin.write"), (request, re
   const dump = {
     generatedAt: nowIso(),
     admins: db
-      .prepare("select id, username, display_name, role, is_active, created_at, last_login_at from admin_users")
+      .prepare("select id, username, display_name, role, is_active, bakaid_issuer, bakaid_sub, created_at, last_login_at from admin_users where bakaid_sub <> ''")
       .all(),
     invites: listInvites(1000),
     auditLogs: listAuditLogs(1000, 0),

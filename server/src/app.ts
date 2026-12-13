@@ -9,12 +9,13 @@ import { mailRouter } from "./routes/mail.ts";
 import { adminRouter } from "./routes/admin.ts";
 import { uiConfigRouter } from "./routes/appearance.ts";
 import { fail, ok, requestId, RequestBodyError, sendJson } from "./http/kit.ts";
-import { isRetiredAdminPath } from "../../shared/adminPaths.ts";
+import { hasAdminSession } from "./http/auth.ts";
+import { isAdminPath, isLegacyAdminPath } from "../../shared/adminPaths.ts";
 import { isTrustedProxyPeer } from "./security/identity.ts";
 import { requireSameOrigin } from "./security/origin.ts";
 import { SecurityBudgetError, rejectBudget } from "./security/abuse.ts";
-import { prepareInstallation, retiredInstallationPath, InstallationError } from "./admin/installation.ts";
-import { installationRouter, entrySettingsRouter } from "./routes/installation.ts";
+import { prepareInstallation, InstallationError } from "./admin/installation.ts";
+import { installationRouter } from "./routes/installation.ts";
 import { newCspNonce, pageCsp, withNonce } from "./http/csp.ts";
 import { turnstileConfigured } from "./security/turnstile.ts";
 import { publicSiteInfo, renderSpaPage, robotsTxt, sitemapXml } from "./seo/page.ts";
@@ -98,10 +99,9 @@ export function createApp(options: AppOptions = {}): express.Express {
 
   // Baka ID 的回调是从 Baka ID 跳回来的跨站页面请求，不能经过下面的同源检查；需要同源的接口在路由里单独检查
   app.use("/api/bakaid", bakaidRouter);
-  app.use(["/api/auth", "/api/admin/auth/login", "/api/admin/human-check"], requireSameOrigin);
+  app.use(["/api/auth", "/api/admin"], requireSameOrigin);
   app.use("/api/auth", authRouter);
   app.use("/api", installationRouter);
-  app.use("/api/admin", entrySettingsRouter);
   app.use("/api/admin", adminRouter);
   app.use("/api", uiConfigRouter);
   app.use("/api", mailRouter);
@@ -111,7 +111,7 @@ export function createApp(options: AppOptions = {}): express.Express {
   });
 
   app.use((request, response, next) => {
-    if (!isRetiredAdminPath(request.originalUrl) && !retiredInstallationPath(request.originalUrl)) { next(); return; }
+    if (!isLegacyAdminPath(request.originalUrl)) { next(); return; }
     if (wantsHtml(request)) { sendErrorPage(request, response, 404); return; }
     response.status(404).setHeader("cache-control", "no-store");
     response.type("text/plain").send("Not Found");
@@ -139,7 +139,8 @@ export function createApp(options: AppOptions = {}): express.Express {
       response.setHeader("content-security-policy", pageCsp(nonce, { turnstile: turnstileConfigured() }));
       const page = renderSpaPage(readFileSync(join(webDist, "index.html"), "utf8"), request, response)
         .replace('<script id="bm-site"', `${registrationScript()}\n    <script id="bm-site"`);
-      if (!isKnownPublicPath(request.path)) response.status(404);
+      const allowed = isKnownPublicPath(request.path) || (isAdminPath(request.path) && hasAdminSession(request));
+      if (!allowed) response.status(404);
       response.type("html").send(withNonce(page, nonce));
     });
 

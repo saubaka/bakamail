@@ -14,11 +14,11 @@ test("API 客户端只接受同源 /api/* 路径", () => {
   }
 });
 
-test("请求使用同源凭据、request-id，并按普通/管理员作用域发送 CSRF", async () => {
+test("请求使用同源凭据、request-id，邮箱与后台共用统一会话 CSRF，清除 admin 作用域不误清统一令牌", async () => {
   const originalFetch = globalThis.fetch;
   const calls: Array<{ path: string; options: RequestInit }> = [];
-  setCsrfToken("mail-token", "mail");
-  setCsrfToken("admin-token", "admin");
+  setCsrfToken("unified-token", "mail");
+  setCsrfToken("", "admin");
   globalThis.fetch = async (input, options) => {
     calls.push({ path: String(input), options: options ?? {} });
     return Response.json({ ok: true, data: { saved: true }, error: "" });
@@ -36,11 +36,10 @@ test("请求使用同源凭据、request-id，并按普通/管理员作用域发
       assert.ok(new Headers(options.headers).get("x-request-id"));
       assert.equal(new Headers(options.headers).get("content-type"), "application/json");
     }
-    assert.equal(new Headers(calls[0]?.options.headers).get("x-csrf-token"), "mail-token");
-    assert.equal(new Headers(calls[1]?.options.headers).get("x-csrf-token"), "admin-token");
+    assert.equal(new Headers(calls[0]?.options.headers).get("x-csrf-token"), "unified-token");
+    assert.equal(new Headers(calls[1]?.options.headers).get("x-csrf-token"), "unified-token");
   } finally {
     setCsrfToken("", "mail");
-    setCsrfToken("", "admin");
     globalThis.fetch = originalFetch;
   }
 });

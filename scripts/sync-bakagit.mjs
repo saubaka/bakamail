@@ -14,7 +14,7 @@ export const sourceFiles = [
   'deploy/export-mail-logs.py', 'deploy/mail-log-export.cron',
   'deploy/error-pages/403.html', 'deploy/error-pages/404.html', 'deploy/error-pages/500.html', 'deploy/error-pages/503.html',
   'deploy/error-pages/unreachable.html',
-  'deploy/error-pages/openresty.conf.example', 'scripts/build-error-pages.mjs',
+  'deploy/error-pages/openresty.conf.example', 'scripts/bind-bakaid-admin.mjs', 'scripts/build-error-pages.mjs',
   'scripts/inventory-notification-display.mjs', 'scripts/preview-mock-api.mjs',
   'scripts/recover-auth-source.mjs', 'scripts/start-local.mjs',
   'scripts/upload-archive.mjs',
